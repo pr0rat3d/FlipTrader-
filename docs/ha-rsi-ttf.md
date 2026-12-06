@@ -14,7 +14,7 @@ A copy of the Koala TTF bot's signal, kept separate from DIV. **Alert only:** no
 
 | Mode | Candles | Role |
 |---|---|---|
-| closed | Heikin Ashi | **The alert variant:** pushes a notification and shows on the Dashboard |
+| closed | Heikin Ashi | **The alert variant:** shows on the Dashboard; pushes only upgrades and high-confluence entries (see below) |
 | closed | regular | shadow |
 | repaint | Heikin Ashi | shadow |
 | repaint | regular | shadow |
@@ -60,7 +60,8 @@ A copy of the Koala TTF bot's signal, kept separate from DIV. **Alert only:** no
 **Live (`api/cron/scan-ha-rsi.ts`, every minute):**
 - Uses Alpaca **IEX** 1m bars, because the free plan refuses SIP data for the last 15 minutes.
 - Each run replays the day so far, so a missed run catches up.
-- New alert-variant alerts are pushed to the `all-alerts` topic if they are at most 3 minutes old.
+- New alert-variant alerts are pushed to the `all-alerts` topic if they are at most 3 minutes old **and** they are an upgrade or a high-confluence entry, at most one push per symbol and direction per 60 minutes (`HA_RSI.pushOnlyHighConfluence`, `HA_RSI.pushCooldownMin`; decided 2026-12-06). Every other alert is still stored, scored, shown and listed in the recap.
+- On the 151-session backfill this rule would have pushed 120 alerts (0.8 per session, none on 75 sessions, at most 6) instead of 2,318.
 
 **Official (nightly, inside the `levels` job of `nightly-snapshots`):**
 - Replays the finished session on **SIP** bars (the data TradingView sees), against the S/R state from *before* the session, so the levels are the ones that existed during the day.

@@ -28,6 +28,14 @@ export const alertRow = (e: HaRsiEvent, source: AlertSource, option: OptionPick 
   sr_stale: e.srStale, pushed_at: pushedAt
 })
 
+// Last push for this symbol + direction (live alerts), for the cooldown.
+export const lastPushMs = async (symbol: string, direction: string): Promise<number | null> => {
+  const { data, error } = await supabase.from('ha_rsi_alerts').select('pushed_at').eq('symbol', symbol).eq('direction', direction)
+    .not('pushed_at', 'is', null).order('pushed_at', { ascending: false }).limit(1)
+  if (error) throw new Error(`last push lookup failed: ${error.message}`)
+  return data?.[0]?.pushed_at ? Date.parse(data[0].pushed_at) : null
+}
+
 export const stateRow = (s: StateEvent, source: AlertSource) => ({
   state_key: s.key, source, symbol: s.symbol, feed: s.feed, mode: s.mode, candles: s.candles, t: new Date(s.t).toISOString(),
   from_dir: s.from, to_dir: s.to, setup_key: s.setupKey

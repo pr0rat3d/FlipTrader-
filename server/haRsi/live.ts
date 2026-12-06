@@ -10,7 +10,8 @@ import { OhlcBar } from '../../shared/indicators/atrTradingView.js'
 import { loadEngineState } from '../srEngine/store.js'
 import { replayDay, HaRsiEvent } from './detector.js'
 import { liveOption, OptionPick } from './options.js'
-import { alertRow, stateRow, insertAlerts, insertStates, existingAlertKeys, isAlertVariant } from './store.js'
+import { alertRow, stateRow, insertAlerts, insertStates, existingAlertKeys, isAlertVariant, lastPushMs } from './store.js'
+import { pushEligible } from './pushPolicy.js'
 import { loadProfile } from '../gex/store.js'
 import { recordKingTouches } from '../gex/touches.js'
 
@@ -77,19 +78,30 @@ export const runHaRsiLive = async (nowMs = Date.now(), opts: { dryRun?: boolean 
       const fresh = events.filter(e => !have.has(e.key))
       const rows = []
       let pushed = 0
+      const lastPushed = new Map<string, number>() // pushes made in this run
       for (const e of fresh) {
         const recent = e.alertMs >= nowMs - HA_RSI.maxPushLagMin * MIN
         let option: OptionPick | null = null
         let pushedAt: string | null = null
         if (isAlertVariant(e) && recent) {
           try { option = await liveOption(e, today) } catch (err) { console.error(`HA-RSI ${symbol}: option lookup failed:`, err instanceof Error ? err.message : err) }
-          const { title, body } = pushText(e)
-          if (opts.dryRun) console.log(`[dry run] push: ${title} | ${body}`)
-          else {
-            // Lazy: firebase-notify parses its credentials on import.
-            const { sendToTopic } = await import('../firebase-notify.js')
-            await sendToTopic(ALERTS_TOPIC, title, body); pushedAt = new Date().toISOString() }
-          pushed++
+          // Push only upgrades / high-confluence entries, one per symbol +
+          // direction per cooldown (HA_RSI.pushOnlyHighConfluence, pushCooldownMin).
+          let send = pushEligible(e)
+          if (send && HA_RSI.pushCooldownMin > 0) {
+            const prev = lastPushed.get(`${e.symbol}|${e.direction}`) ?? (opts.dryRun ? null : await lastPushMs(e.symbol, e.direction))
+            if (prev !== null && nowMs - prev < HA_RSI.pushCooldownMin * MIN) send = false
+          }
+          if (send) {
+            const { title, body } = pushText(e)
+            if (opts.dryRun) console.log(`[dry run] push: ${title} | ${body}`)
+            else {
+              // Lazy: firebase-notify parses its credentials on import.
+              const { sendToTopic } = await import('../firebase-notify.js')
+              await sendToTopic(ALERTS_TOPIC, title, body); pushedAt = new Date().toISOString() }
+            lastPushed.set(`${e.symbol}|${e.direction}`, nowMs)
+            pushed++
+          }
         }
         rows.push(alertRow(e, 'live', option, pushedAt))
       }

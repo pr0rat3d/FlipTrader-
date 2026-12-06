@@ -191,6 +191,13 @@ export const HA_RSI = {
   // Live job (every minute). Alerts on a minute older than this are logged
   // but not pushed (catch-up after a late or missed run).
   maxPushLagMin: 3, // push topic: ALERTS_TOPIC (api/register-token.ts), same as DIV
+  // Which alert-variant alerts send a phone push (decided 2026-12-06): only
+  // upgrades and entries that are already high confluence, at most one per
+  // symbol + direction per pushCooldownMin. Every alert is still stored,
+  // scored, shown and listed in the recap. Set pushOnlyHighConfluence false
+  // to push every alert-variant alert again; pushCooldownMin 0 removes the cap.
+  pushOnlyHighConfluence: true,
+  pushCooldownMin: 60,
 
   // Alert card chart: closed 5m bars stored with each alert.
   chartBars: 60

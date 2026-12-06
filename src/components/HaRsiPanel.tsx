@@ -149,7 +149,7 @@ export const HaRsiPanel: React.FC = () => {
 
   return (
     <div className="space-y-3">
-      <h2 className="text-lg font-semibold text-gray-100">HA-RSI TTF <span className="text-xs font-normal text-gray-400">alert only · 1m/3m/5m RSI all &lt; 30 or &gt; 70 on closed Heikin Ashi bars</span></h2>
+      <h2 className="text-lg font-semibold text-gray-100">HA-RSI TTF <span className="text-xs font-normal text-gray-400">alert only · 1m/3m/5m RSI all &lt; 30 or &gt; 70 on closed Heikin Ashi bars · phone push: upgrades and high confluence only</span></h2>
       {error && <p className="text-xs text-red-400">{error}</p>}
       {!error && alerts.length === 0 && <p className="text-sm text-gray-500">No HA-RSI alerts yet.</p>}
       {alerts.map(a => <HaRsiCard key={a.id} a={a} stats={stats} outcome={outcomes.get(a.id)} />)}

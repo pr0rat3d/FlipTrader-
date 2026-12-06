@@ -118,3 +118,11 @@ test('GEX factor: entry within $1 of a top-5 node scores it, and the king lands 
   assert.equal((e.details as any).gex.strike, near)
   assert.equal((e.context as any).kingNode.strike, base.entry + 50)
 })
+
+test('push filter: only upgrades and high-confluence entries', async () => {
+  const { pushEligible } = await import('./pushPolicy.js')
+  assert.equal(pushEligible({ kind: 'entry', highConfluence: false }, true), false)
+  assert.equal(pushEligible({ kind: 'entry', highConfluence: true }, true), true)
+  assert.equal(pushEligible({ kind: 'upgrade', highConfluence: true }, true), true)
+  assert.equal(pushEligible({ kind: 'entry', highConfluence: false }, false), true)
+})
