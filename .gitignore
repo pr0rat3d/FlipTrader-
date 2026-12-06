@@ -13,3 +13,7 @@ supabase/.temp/
 
 # Personal logged TTF trades - public repo, only the .sample.csv is committed
 backtest_in/ttf_human_logs.csv
+
+# Real external alert exports (Grok scan etc.) - only the .sample.csv is committed
+backtest_in/external_alerts*.csv
+!backtest_in/external_alerts.sample.csv

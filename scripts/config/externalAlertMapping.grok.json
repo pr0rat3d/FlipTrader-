@@ -1,0 +1,18 @@
+{
+  "_comment": "Column mapping for scripts/importExternalAlerts.ts. Edit the right-hand names to match the CSV header (matched case-insensitively). Times without a UTC offset are read in timeZone.",
+  "source": "grok",
+  "timeColumn": "time",
+  "timeZone": "America/New_York",
+  "symbolColumn": "ticker",
+  "priceColumn": "price",
+  "conditionColumn": "condition",
+  "direction": {
+    "column": "condition",
+    "bullish": ["oversold", "long", "bull", "call"],
+    "bearish": ["overbought", "short", "bear", "put"]
+  },
+  "atrColumn": "atr",
+  "rsiColumns": { "1m": "rsi_1m", "3m": "rsi_3m", "5m": "rsi_5m" },
+  "confluenceColumns": ["divergence", "trendline", "whole_dollar", "gex", "ha_flip", "high_confluence"],
+  "truthy": ["1", "true", "yes", "y", "x"]
+}

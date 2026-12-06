@@ -1,0 +1,7 @@
+# Sample Grok-scan CSV for scripts/importExternalAlerts.ts (format check only, not real alerts)
+time,ticker,condition,rsi_1m,rsi_3m,rsi_5m,price,divergence,trendline,atr
+2026-12-03 10:51,QQQ,Overbought,72.1,71.5,70.4,674.13,yes,no,0.62
+2026-12-03 13:12,QQQ,Oversold,27.9,28.2,29.1,671.00,yes,yes,0.55
+12/02/2026 9:48 AM,SPY,Oversold - long,25.0,26.1,28.8,738.09,no,no,
+2026-12-03 10:51,QQQ,sideways,50,50,50,674.13,no,no,0.6
+2026-13-03 10:51,SPY,Oversold,25,25,25,700,no,no,0.6
