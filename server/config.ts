@@ -226,3 +226,19 @@ export const GEX = {
   pushKingTouches: false, // stored, shown and scored; no push unless approved
   minSessionsForReport: 20
 }
+
+// ---------------------------------------------------------------------------
+// Phase 6: nightly recap email (server/recap). Sent via Resend; the same
+// content is stored in daily_recaps and shown on the app's Recap page.
+// Env: RESEND_API_KEY, RECAP_EMAIL_TO (comma-separated), RECAP_EMAIL_FROM
+// (default below; Resend's test sender only delivers to the Resend account's
+// own address until a domain is verified).
+// ---------------------------------------------------------------------------
+export const RECAP = {
+  symbols: ['SPY', 'QQQ', 'IWM'] as const,
+  defaultFrom: 'FlipTrader <onboarding@resend.dev>',
+  timeZone: 'America/Chicago', // every time shown in the recap
+  sparklineMinutes: 5, // intraday sparkline from 5m closes
+  levelsPerSide: 3, // key levels for tomorrow: nearest high-strength zones above/below the close
+  allTimeFrom: '2026-01-01' // all-time stats start (before any scored alert)
+}

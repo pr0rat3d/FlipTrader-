@@ -238,3 +238,16 @@ export const getKingTouches = async (limit = 8): Promise<GexKingTouch[]> => {
   if (error) throw error
   return ((data ?? []) as any[]).map(r => ({ ...r, king_strike: Number(r.king_strike), king_net_gex: Number(r.king_net_gex), entry_price: Number(r.entry_price) }))
 }
+
+// Phase 6: nightly recaps (same content as the email).
+export const getRecapList = async (limit = 30): Promise<Array<{ session_date: string; status: string; email_status: string | null; error: string | null }>> => {
+  const { data, error } = await supabase.from('daily_recaps').select('session_date, status, email_status, error').order('session_date', { ascending: false }).limit(limit)
+  if (error) throw error
+  return (data ?? []) as any[]
+}
+
+export const getRecapHtml = async (date: string): Promise<string | null> => {
+  const { data, error } = await supabase.from('daily_recaps').select('html').eq('session_date', date).maybeSingle()
+  if (error) throw error
+  return (data?.html as string | null) ?? null
+}

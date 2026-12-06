@@ -2,14 +2,16 @@ import React, { useState } from 'react'
 import { Dashboard } from './components/Dashboard'
 import { AlertHistory } from './components/AlertHistory'
 import { Scoreboard } from './components/Scoreboard'
+import { RecapPage } from './components/RecapPage'
 import { Settings } from './components/Settings'
 import { Splash } from './components/Splash'
 import { useFirebase } from './hooks/useFirebase'
 import './index.css'
 
 // Phase 2: live alerts, history with ATR outcomes, scoreboard, settings.
+// Phase 6: nightly recap page.
 // Watchlist/Indicators/Scanner are in archive/src/components.
-type Page = 'dashboard' | 'history' | 'scoreboard' | 'settings'
+type Page = 'dashboard' | 'history' | 'scoreboard' | 'recap' | 'settings'
 
 export const App: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<Page>('dashboard')
@@ -21,6 +23,7 @@ export const App: React.FC = () => {
       case 'dashboard': return <Dashboard />
       case 'history': return <AlertHistory />
       case 'scoreboard': return <Scoreboard />
+      case 'recap': return <RecapPage />
       case 'settings': return <Settings />
       default: return <Dashboard />
     }
@@ -34,7 +37,7 @@ export const App: React.FC = () => {
       </div>
 
       <nav className="fixed bottom-0 w-full bg-gray-900 border-t border-gray-700 flex justify-around">
-        {(['dashboard', 'history', 'scoreboard', 'settings'] as const).map(page => (
+        {(['dashboard', 'history', 'scoreboard', 'recap', 'settings'] as const).map(page => (
           <button
             key={page}
             onClick={() => setCurrentPage(page)}

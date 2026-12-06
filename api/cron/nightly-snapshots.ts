@@ -5,6 +5,7 @@ import { takeOiSnapshot } from '../../server/scoring/oiSnapshot.js'
 import { getSession, nyDate } from '../../server/scoring/marketData.js'
 import { updateSrLevels } from '../../server/srEngine/nightly.js'
 import { buildAndStoreProfiles } from '../../server/gex/store.js'
+import { runRecap } from '../../server/recap/index.js'
 
 // Nightly data collection that can't be backfilled (Phase 1, 2026-12-05).
 // Jobs: the SPY/QQQ/IWM open-interest + IV/gamma snapshot, and (Phase 3) the
@@ -25,6 +26,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const today = nyDate(Date.now())
+    // Phase 6: ?job=recap[&date=YYYY-MM-DD][&send=0] builds, stores and emails
+    // the nightly recap. Schedule after the oi and levels jobs (e.g. 21:00 ET).
+    if (req.query.job === 'recap') {
+      const date = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : today
+      if (date === today && !(await getSession(today))) return res.status(200).json({ success: true, skipped: true, reason: `${today} is not a trading day` })
+      try { return res.status(200).json({ success: true, recap: await runRecap(date, { send: req.query.send !== '0' }) }) } catch (e) {
+        console.error('Recap failed:', e)
+        return res.status(500).json({ success: false, recap: { error: e instanceof Error ? e.message : String(e) } })
+      }
+    }
     if (req.query.force !== '1' && !(await getSession(today))) {
       return res.status(200).json({ success: true, skipped: true, reason: `${today} is not a trading day` })
     }
