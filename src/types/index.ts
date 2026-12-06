@@ -201,3 +201,47 @@ export interface SrLevel {
   flipped_at: string | null;
   last_session: string;
 }
+
+// Phase 4: HA-RSI TTF alert (ha_rsi_alerts).
+export interface HaRsiAlert {
+  id: string;
+  alert_key: string;
+  kind: 'entry' | 'upgrade';
+  source: 'live' | 'official' | 'backfill';
+  symbol: string;
+  feed: 'iex' | 'sip';
+  mode: 'closed' | 'repaint';
+  candles: 'ha' | 'regular';
+  direction: 'bullish' | 'bearish';
+  alert_time: string;
+  entry_price: number;
+  rsi_ha_1m: number | null; rsi_ha_3m: number | null; rsi_ha_5m: number | null;
+  rsi_reg_1m: number | null; rsi_reg_3m: number | null; rsi_reg_5m: number | null;
+  f_divergence: boolean; f_horizontal: boolean; f_diagonal: boolean; f_diagonal_touch3: boolean; f_diagonal_two_point: boolean;
+  f_whole_dollar: boolean; f_gex: boolean; f_ha_flip: boolean;
+  koala_score: number;
+  factor_count: number;
+  high_confluence: boolean;
+  grok_high: boolean;
+  details: Record<string, any>;
+  atr_5m: number | null; tp1: number | null; tp2: number | null; tp3: number | null; stop: number | null;
+  context: Record<string, any>;
+  chart: { t: number[]; o: number[]; h: number[]; l: number[]; c: number[]; haO: number[]; haC: number[]; rsiHa: number[]; rsiReg: number[]; lines: Array<{ kind: string; role: string; valueAtLastBar: number; slopePerBar: number; startBarsAgo?: number }> };
+  option_symbol: string | null;
+  option: Record<string, any> | null;
+  sr_stale: boolean;
+}
+
+export interface HaRsiFactorStat {
+  factor: string;
+  present: boolean;
+  n: number;
+  wins: number;
+  losses: number;
+  no_result: number;
+  tp1: number;
+  tp2: number;
+  tp3: number;
+  sum_r_flat: number;
+  sum_r_scaled: number;
+}

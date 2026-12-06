@@ -226,3 +226,37 @@ export const scoreShadowAlerts = async (from: Date, to: Date, opts: { rescore?: 
   }
   return total
 }
+
+// Phase 4 HA-RSI TTF alerts (ha_rsi_alerts) -> source
+// 'ha_rsi:<feed>:<mode>:<candles>', alert type HARSI (entry) / HARSI_UP
+// (upgrade). Every variant is scored, alerted or shadow.
+export const scoreHaRsiAlerts = async (from: Date, to: Date, opts: { rescore?: boolean; log?: (s: string) => void } = {}): Promise<ScoreLegsSummary> => {
+  const lookbackFrom = new Date(from.getTime() - SCORING.setupGapMin * 60_000)
+  const rows: any[] = []
+  for (let off = 0; ; off += PAGE) {
+    const { data, error } = await supabase
+      .from('ha_rsi_alerts')
+      .select('id, kind, feed, mode, candles, symbol, direction, entry_price, alert_time')
+      .gte('alert_time', lookbackFrom.toISOString())
+      .lt('alert_time', to.toISOString())
+      .order('alert_time', { ascending: true })
+      .order('id', { ascending: true })
+      .range(off, off + PAGE - 1)
+    if (error) throw error
+    rows.push(...(data ?? []))
+    if (!data || data.length < PAGE) break
+  }
+  const total: ScoreLegsSummary = { considered: 0, written: 0, notReady: 0, byStatus: {} }
+  const sources = new Set(rows.map(r => `ha_rsi:${r.feed}:${r.mode}:${r.candles}`))
+  for (const source of sources) {
+    const all: Candidate[] = rows.filter(r => `ha_rsi:${r.feed}:${r.mode}:${r.candles}` === source).map(r => ({
+      id: r.id, alertId: null, alertType: r.kind === 'upgrade' ? 'HARSI_UP' : 'HARSI', symbol: r.symbol, direction: r.direction, entry: Number(r.entry_price), t: Date.parse(r.alert_time)
+    }))
+    const s = await scoreCandidates(source, all, from, to, opts)
+    total.considered += s.considered
+    total.written += s.written
+    total.notReady += s.notReady
+    for (const [k, v] of Object.entries(s.byStatus)) total.byStatus[k] = (total.byStatus[k] ?? 0) + v
+  }
+  return total
+}

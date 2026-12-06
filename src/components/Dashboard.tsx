@@ -4,6 +4,7 @@ import { useLivePrices } from '../hooks/useLivePrices'
 import { useLegLiveStatus } from '../hooks/useLegLiveStatus'
 import { AlertCard } from './AlertCard'
 import { LevelsPanel } from './LevelsPanel'
+import { HaRsiPanel } from './HaRsiPanel'
 import { Alert } from '../types'
 
 const DAY_TRADE_INDICES = ['SPY', 'QQQ', 'IWM']
@@ -122,6 +123,7 @@ export const Dashboard: React.FC = () => {
       </div>
 
       <LevelsPanel livePrices={livePrices} />
+      <HaRsiPanel />
 
       {loading && <p className="text-gray-400">Loading alerts...</p>}
 

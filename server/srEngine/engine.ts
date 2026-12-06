@@ -230,8 +230,22 @@ export class SrEngine {
   }
 
   // ---- per-session walk ---------------------------------------------------
+  // processSession = beginSession + stepBar for every 5m bar + endSession. The
+  // split lets the live HA-RSI job and replays ask what was known mid-session.
   processSession(sd: SessionData, opts: { grade: boolean }) {
+    this.beginSession(sd, opts)
+    for (const raw of sd.bars5m) this.stepBar(raw)
+    this.endSession(sd)
+  }
+
+  private cur: null | {
+    k: number; date: string; openMs: number; grade: boolean; datr: number; band: number; brk: number; p5: GraderParams
+    engines: Record<Role, TrendlineEngine>; fedG: number[]; recorded: Record<Role, Set<number>>; lastBarT: number | null
+  } = null
+
+  beginSession(sd: { date: string; openMs: number; pmHigh: number | null; pmLow: number | null }, opts: { grade: boolean }) {
     const st = this.state
+    if (this.cur) throw new Error(`${st.symbol}: session ${this.cur.date} still open`)
     if (st.lastDate && sd.date <= st.lastDate) throw new Error(`${st.symbol}: session ${sd.date} already processed (last ${st.lastDate})`)
     const k = st.sessionIdx
     const N = this.cfg.swingN
@@ -270,72 +284,91 @@ export class SrEngine {
     // recorded in an earlier session.
     for (const role of ['support', 'resistance'] as const) { const a = engines[role].active; if (a && a.touches >= t3.minTouches) recordedEngineLines[role].add(a.id) }
 
-    const band = this.cfg.testBandAtr * datr
-    const brk = this.cfg.breakAtr * datr
-    const p5 = this.params('5m')
+    this.cur = {
+      k, date: sd.date, openMs: sd.openMs, grade: opts.grade, datr, band: this.cfg.testBandAtr * datr, brk: this.cfg.breakAtr * datr,
+      p5: this.params('5m'), engines, fedG, recorded: recordedEngineLines, lastBarT: null
+    }
+  }
 
-    for (const raw of sd.bars5m) {
-      const bar: Bar5g = { ...raw, g: st.g++, session: k, datr }
-      const atr5 = st.atr5.atr
-      const gb = { t: bar.t, o: bar.o, h: bar.h, l: bar.l, c: bar.c, session: k }
+  stepBar(raw: Bar5) {
+    const st = this.state
+    const c = this.cur
+    if (!c) throw new Error(`${st.symbol}: stepBar outside a session`)
+    const { k, datr, band, brk, p5, engines, fedG } = c
+    const recordedEngineLines = c.recorded
+    const N = this.cfg.swingN
+    const t3 = this.cfg.touch3
+    const sd = { date: c.date }
+    const opts = { grade: c.grade }
+    c.lastBarT = raw.t
+    const bar: Bar5g = { ...raw, g: st.g++, session: k, datr }
+    const atr5 = st.atr5.atr
+    const gb = { t: bar.t, o: bar.o, h: bar.h, l: bar.l, c: bar.c, session: k }
 
-      const gAtr = this.cfg.reversalAtrBasis === 'daily' ? datr : atr5
-      if (opts.grade && gAtr != null) {
-        for (const l of st.levels) {
-          if (l.createdAt > bar.t) continue
-          for (const t of gradeStep(l.graders['5m'], gb, { level: l.price, band, brk, atr: gAtr }, p5)) this.recordLevelTest(l, '5m', t, sd.date)
-        }
-        for (const ln of st.lines) {
-          // A replaced/expired line finishes a test already in progress but
-          // starts no new ones.
-          if (ln.confirmedAt > bar.t || (ln.retiredAt !== null && (ln.retiredAt <= bar.t && !ln.grader.open))) continue
-          const v = lineValue(ln, bar.g)
-          const tol = ln.kind === 'two_point' ? this.cfg.twoPoint.touchPct * v : this.cfg.touch3.touchTolDailyAtr * datr
-          const brkL = ln.kind === 'two_point' ? this.cfg.twoPoint.touchPct * v : brk
-          for (const t of gradeStep(ln.grader, gb, { level: v, band: tol, brk: brkL, atr: gAtr }, p5)) this.recordLineTest(ln, t, sd.date)
-        }
+    const gAtr = this.cfg.reversalAtrBasis === 'daily' ? datr : atr5
+    if (opts.grade && gAtr != null) {
+      for (const l of st.levels) {
+        if (l.createdAt > bar.t) continue
+        for (const t of gradeStep(l.graders['5m'], gb, { level: l.price, band, brk, atr: gAtr }, p5)) this.recordLevelTest(l, '5m', t, sd.date)
       }
-
-      // 5m ATR (Wilder, TradingView seeding) - updated AFTER grading this bar.
-      const a = st.atr5
-      const tr = a.prevClose == null ? bar.h - bar.l : Math.max(bar.h - bar.l, Math.abs(bar.h - a.prevClose), Math.abs(bar.l - a.prevClose))
-      const P = this.cfg.timeframeAtrPeriod
-      if (a.atr == null) { a.trs.push(tr); if (a.trs.length === P) { a.atr = a.trs.reduce((x, y) => x + y, 0) / P; a.trs = [] } }
-      else a.atr = (a.atr * (P - 1) + tr) / P
-      a.prevClose = bar.c
-
-      st.recent5m.push(bar)
-      const confirmT = bar.t + MIN5 // known at this bar's close
-      // 5m swing confirmed by this bar.
-      const R = st.recent5m
-      const p = R.length - 1 - N
-      if (p - N >= 0) {
-        if (isStrictPivot(i => R[i].l, p, N)) {
-          this.addCandidate(R[p].l, 'swing_5m_low', '5m', confirmT, datr)
-          this.twoPointSwing('support', { g: R[p].g, t: R[p].t, price: R[p].l }, confirmT, k)
-        }
-        if (isStrictPivot(i => -R[i].h, p, N)) {
-          this.addCandidate(R[p].h, 'swing_5m_high', '5m', confirmT, datr)
-          this.twoPointSwing('resistance', { g: R[p].g, t: R[p].t, price: R[p].h }, confirmT, k)
-        }
-      }
-
-      // 3-touch lines reaching minTouches on this bar.
-      const eb: EngineBar = { t: bar.t, high: bar.h, low: bar.l, close: bar.c, atr: datr }
-      fedG.push(bar.g)
-      for (const role of ['support', 'resistance'] as const) {
-        const eng = engines[role]
-        eng.step(eb)
-        const act = eng.active
-        if (act && act.valid && act.touches >= t3.minTouches && !recordedEngineLines[role].has(act.id)) {
-          recordedEngineLines[role].add(act.id)
-          this.addTouch3({ aG: fedG[act.a.idx], aT: act.a.t, aPrice: act.a.price, bG: fedG[act.b.idx], bT: act.b.t, bPrice: act.b.price }, role, act.touches, confirmT, k)
-        }
+      for (const ln of st.lines) {
+        // A replaced/expired line finishes a test already in progress but
+        // starts no new ones.
+        if (ln.confirmedAt > bar.t || (ln.retiredAt !== null && (ln.retiredAt <= bar.t && !ln.grader.open))) continue
+        const v = lineValue(ln, bar.g)
+        const tol = ln.kind === 'two_point' ? this.cfg.twoPoint.touchPct * v : this.cfg.touch3.touchTolDailyAtr * datr
+        const brkL = ln.kind === 'two_point' ? this.cfg.twoPoint.touchPct * v : brk
+        for (const t of gradeStep(ln.grader, gb, { level: v, band: tol, brk: brkL, atr: gAtr }, p5)) this.recordLineTest(ln, t, sd.date)
       }
     }
 
+    // 5m ATR (Wilder, TradingView seeding) - updated AFTER grading this bar.
+    const a = st.atr5
+    const tr = a.prevClose == null ? bar.h - bar.l : Math.max(bar.h - bar.l, Math.abs(bar.h - a.prevClose), Math.abs(bar.l - a.prevClose))
+    const P = this.cfg.timeframeAtrPeriod
+    if (a.atr == null) { a.trs.push(tr); if (a.trs.length === P) { a.atr = a.trs.reduce((x, y) => x + y, 0) / P; a.trs = [] } }
+    else a.atr = (a.atr * (P - 1) + tr) / P
+    a.prevClose = bar.c
+
+    st.recent5m.push(bar)
+    const confirmT = bar.t + MIN5 // known at this bar's close
+    // 5m swing confirmed by this bar.
+    const R = st.recent5m
+    const p = R.length - 1 - N
+    if (p - N >= 0) {
+      if (isStrictPivot(i => R[i].l, p, N)) {
+        this.addCandidate(R[p].l, 'swing_5m_low', '5m', confirmT, datr)
+        this.twoPointSwing('support', { g: R[p].g, t: R[p].t, price: R[p].l }, confirmT, k)
+      }
+      if (isStrictPivot(i => -R[i].h, p, N)) {
+        this.addCandidate(R[p].h, 'swing_5m_high', '5m', confirmT, datr)
+        this.twoPointSwing('resistance', { g: R[p].g, t: R[p].t, price: R[p].h }, confirmT, k)
+      }
+    }
+
+    // 3-touch lines reaching minTouches on this bar.
+    const eb: EngineBar = { t: bar.t, high: bar.h, low: bar.l, close: bar.c, atr: datr }
+    fedG.push(bar.g)
+    for (const role of ['support', 'resistance'] as const) {
+      const eng = engines[role]
+      eng.step(eb)
+      const act = eng.active
+      if (act && act.valid && act.touches >= t3.minTouches && !recordedEngineLines[role].has(act.id)) {
+        recordedEngineLines[role].add(act.id)
+        this.addTouch3({ aG: fedG[act.a.idx], aT: act.a.t, aPrice: act.a.price, bG: fedG[act.b.idx], bT: act.b.t, bPrice: act.b.price }, role, act.touches, confirmT, k)
+      }
+    }
+  }
+
+  endSession(sd: SessionData) {
+    const st = this.state
+    const c = this.cur
+    if (!c || c.date !== sd.date) throw new Error(`${st.symbol}: endSession(${sd.date}) without beginSession`)
+    const { k, datr, band, brk } = c
+    const N = this.cfg.swingN
+    const opts = { grade: c.grade }
     // Session close: 5m tests never span sessions.
-    const lastT = sd.bars5m.length ? sd.bars5m[sd.bars5m.length - 1].t : sd.closeMs
+    const lastT = c.lastBarT ?? sd.closeMs
     for (const l of st.levels) for (const t of endSeries(l.graders['5m'], lastT)) this.recordLevelTest(l, '5m', t, sd.date)
     for (const ln of st.lines) for (const t of endSeries(ln.grader, lastT)) this.recordLineTest(ln, t, sd.date)
 
@@ -363,7 +396,17 @@ export class SrEngine {
     st.sessionDates.push(sd.date)
     st.sessionIdx = k + 1
     st.lastDate = sd.date
+    this.cur = null
   }
+
+  // ---- mid-session queries (live job / replays) --------------------------
+  // dATR of the open session; levels and lines known at time T; the global 5m
+  // bar index of the bar forming at T (closed bars have all been stepped).
+  get sessionDatr(): number | null { return this.cur?.datr ?? null }
+  get openSessionIdx(): number | null { return this.cur?.k ?? null }
+  get formingBarG(): number { return this.state.g }
+  levelsKnownAt(T: number): Level[] { return this.state.levels.filter(l => l.createdAt <= T) }
+  linesLiveAt(T: number): Trendline[] { return this.state.lines.filter(l => l.confirmedAt <= T && (l.retiredAt === null || l.retiredAt > T)) }
 
   private twoPointSwing(role: Role, sw: { g: number; t: number; price: number }, confirmT: number, k: number) {
     const list = role === 'support' ? this.state.lastLows : this.state.lastHighs

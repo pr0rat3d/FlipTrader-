@@ -1,7 +1,7 @@
 import { VercelRequest, VercelResponse } from '@vercel/node'
 import { verifyCronSecret } from '../../server/verifyCronSecret.js'
 import { recordCronRun } from '../../server/cronHeartbeat.js'
-import { scoreDayTradeLegs, scoreShadowAlerts } from '../../server/scoring/scoreRunner.js'
+import { scoreDayTradeLegs, scoreShadowAlerts, scoreHaRsiAlerts } from '../../server/scoring/scoreRunner.js'
 import { SCORING } from '../../server/scoring/config.js'
 
 // Phase 2 (2026-12-05): this endpoint now only runs the Phase 1 ATR outcome
@@ -11,7 +11,8 @@ import { SCORING } from '../../server/scoring/config.js'
 // min) and cron_health() keep working unchanged.
 //
 // Read-only towards trading: it reads profit_targets/day_trade_alerts/
-// shadow_alerts and Alpaca market data, and writes only atr_outcomes. Runs
+// shadow_alerts/ha_rsi_alerts and Alpaca market data, and writes only
+// atr_outcomes. Runs
 // around the clock: windows ending at the close only become scoreable ~16
 // min later (SIP delay), after the bell.
 export const config = {
@@ -42,6 +43,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (error) {
     console.error('ATR scoring (shadow) failed:', errMsg(error))
     result.shadow = { error: errMsg(error) }
+  }
+
+  try {
+    const s = await scoreHaRsiAlerts(from, now)
+    result.haRsi = { written: s.written, notReady: s.notReady }
+  } catch (error) {
+    console.error('ATR scoring (HA-RSI) failed:', errMsg(error))
+    result.haRsi = { error: errMsg(error) }
   }
 
   const failed = Object.values(result).some(r => (r as { error?: string }).error)

@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { AtrOutcome, ScoreboardRow, SrLevel } from '../types'
+import type { AtrOutcome, ScoreboardRow, SrLevel, HaRsiAlert, HaRsiFactorStat } from '../types'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -185,4 +185,30 @@ export const getSrLevels = async (symbol: string, includeWholeDollars: boolean):
   const { data, error } = await q
   if (error) throw error
   return ((data ?? []) as any[]).map(r => ({ ...r, price: Number(r.price), zone_low: Number(r.zone_low), zone_high: Number(r.zone_high), strength: r.strength == null ? null : Number(r.strength) }))
+}
+
+// Phase 4: latest HA-RSI TTF alerts of the alert variant (closed bars, HA).
+export const getHaRsiAlerts = async (limit = 6): Promise<HaRsiAlert[]> => {
+  const { data, error } = await supabase.from('ha_rsi_alerts').select('*')
+    .eq('is_alert_variant', true).order('alert_time', { ascending: false }).limit(limit)
+  if (error) throw error
+  const num = (v: any) => (v == null ? null : Number(v))
+  return ((data ?? []) as any[]).map(r => ({
+    ...r, entry_price: Number(r.entry_price), atr_5m: num(r.atr_5m), tp1: num(r.tp1), tp2: num(r.tp2), tp3: num(r.tp3), stop: num(r.stop),
+    rsi_ha_1m: num(r.rsi_ha_1m), rsi_ha_3m: num(r.rsi_ha_3m), rsi_ha_5m: num(r.rsi_ha_5m), rsi_reg_1m: num(r.rsi_reg_1m), rsi_reg_3m: num(r.rsi_reg_3m), rsi_reg_5m: num(r.rsi_reg_5m)
+  }))
+}
+
+export const getHaRsiOutcomes = async (ids: string[]): Promise<AtrOutcome[]> => {
+  if (!ids.length) return []
+  const { data, error } = await supabase.from('atr_outcomes').select('*').in('source_id', ids)
+  if (error) throw error
+  return (data ?? []) as unknown as AtrOutcome[]
+}
+
+// All-time per-factor stats, official SIP record of the alert variant.
+export const getHaRsiFactorStats = async (): Promise<HaRsiFactorStat[]> => {
+  const { data, error } = await supabase.rpc('ha_rsi_factor_stats', { p_feed: 'sip', p_mode: 'closed', p_candles: 'ha' })
+  if (error) throw error
+  return ((data ?? []) as any[]).map(r => ({ ...r, n: Number(r.n), wins: Number(r.wins), losses: Number(r.losses), no_result: Number(r.no_result), tp1: Number(r.tp1), tp2: Number(r.tp2), tp3: Number(r.tp3), sum_r_flat: Number(r.sum_r_flat), sum_r_scaled: Number(r.sum_r_scaled) }))
 }

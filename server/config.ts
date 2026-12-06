@@ -145,3 +145,53 @@ export const SR = {
 
   engineVersion: 1
 }
+
+// ---------------------------------------------------------------------------
+// Phase 4: HA-RSI TTF (copy of the Koala TTF bot). Separate from DIV/DTTF.
+// Never feeds execution (own tables; execute-alerts never reads them).
+// ---------------------------------------------------------------------------
+export const HA_RSI = {
+  symbols: ['SPY', 'QQQ', 'IWM'] as const,
+  rsiLen: 14,
+  timeframes: [1, 3, 5] as const, // minutes; 3m/5m built from 1m bars (session-aligned)
+  oversold: 30, // all three below -> long
+  overbought: 70, // all three above -> short
+  warmupSessions: 3, // prior regular sessions of 1m bars loaded before the day
+
+  // Variants evaluated every minute. Only the alert variant pushes; the rest
+  // are shadow (logged + scored, never pushed). candles = RSI source.
+  //   closed  = Pine rsi[1] + lookahead_on: last CLOSED bar on each timeframe
+  //   repaint = the still-forming 3m/5m bar's live RSI (1m: last closed minute)
+  alertVariant: { mode: 'closed', candles: 'ha' } as { mode: 'closed' | 'repaint'; candles: 'ha' | 'regular' },
+  variants: [
+    { mode: 'closed', candles: 'ha' },
+    { mode: 'repaint', candles: 'ha' },
+    { mode: 'closed', candles: 'regular' },
+    { mode: 'repaint', candles: 'regular' }
+  ] as Array<{ mode: 'closed' | 'repaint'; candles: 'ha' | 'regular' }>,
+
+  // Confluence, on CLOSED 5m bars (3m also accepted).
+  confluenceTimeframes: [5, 3] as const,
+  divergence: { swingN: 3, lookbackBars: 30 },
+  // Level proximity reuses SR.testBandAtr (0.1 x dATR) and the Phase 3 line tolerances.
+  // Whole-dollar S/R (tighter than Phase 3's band, which covered ~95% of
+  // prices on SPY/QQQ): within the last `lookbackBars` closed bars, a low
+  // (long) / high (short) came within touchAtr x dATR of a whole dollar W, no
+  // close went beyond W by more than touchAtr x dATR, and the last close is at
+  // least bounceAtr x dATR on the right side of W. Regular candles (real prices).
+  wholeDollar: { touchAtr: 0.03, bounceAtr: 0.05, lookbackBars: 3 },
+  gexProximityDollars: 1, // Phase 5; factor is false until then
+  highConfluenceScore: 3, // Koala: 3+ of 5 = high confluence
+
+  // Suggested option: same-day expiry; calls at the strike just below spot,
+  // puts just above. P&L simulated with Black-Scholes at TP1/2/3/stop assuming
+  // the move happens `simMinutes` after the alert (IV held constant).
+  option: { simMinutes: 15, minYears: 1 / (365 * 24 * 60) },
+
+  // Live job (every minute). Alerts on a minute older than this are logged
+  // but not pushed (catch-up after a late or missed run).
+  maxPushLagMin: 3, // push topic: ALERTS_TOPIC (api/register-token.ts), same as DIV
+
+  // Alert card chart: closed 5m bars stored with each alert.
+  chartBars: 60
+}
