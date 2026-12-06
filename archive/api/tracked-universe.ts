@@ -1,6 +1,6 @@
 import { VercelRequest, VercelResponse } from '@vercel/node'
 import { getSwingUniverse } from '../server/swingUniverse.js'
-import { supabase } from '../server/supabaseAdmin.js'
+import { supabase } from '../../server/supabaseAdmin.js'
 
 const CONFLUENCE_INDICES = ['SPY', 'QQQ', 'IWM']
 

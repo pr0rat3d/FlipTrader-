@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useIndicatorSnapshots } from '../hooks/useIndicatorSnapshots'
-import { useAuth } from '../hooks/useAuth'
-import { getActiveUniverse, getWatchlist } from '../lib/supabase'
-import { IndicatorSnapshot } from '../types'
+import { useAuth } from '../../../src/hooks/useAuth'
+import { getActiveUniverse, getWatchlist } from '../lib/supabaseRetired'
+import { IndicatorSnapshot } from '../../../src/types'
 import {
   CHART_WIDTH, CHART_HEIGHT, PAD, COLOR_BULLISH, COLOR_BEARISH, COLOR_MUTED, COLOR_GRID, COLOR_HIGHLIGHT,
   xScale, buildYScale, buildXLabels, timeLabel, fmt, linePath, toHeikinAshi,

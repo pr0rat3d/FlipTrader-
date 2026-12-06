@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useAuth } from '../hooks/useAuth'
-import { getWatchlist, addWatchlistSymbol, removeWatchlistSymbol } from '../lib/supabase'
-import { Watchlist } from '../types'
-import { Auth } from './Auth'
+import { useAuth } from '../../../src/hooks/useAuth'
+import { getWatchlist, addWatchlistSymbol, removeWatchlistSymbol } from '../lib/supabaseRetired'
+import { Watchlist } from '../../../src/types'
+import { Auth } from '../../../src/components/Auth'
 
 const MAX_WATCHLIST_SIZE = 20
 

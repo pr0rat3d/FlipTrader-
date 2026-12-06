@@ -1,6 +1,6 @@
-import { Candle } from './twelvedata.js'
-import { calculateEMA } from '../src/lib/technicalIndicators.js'
-import { continuationTargetPrice } from './orb.js'
+import { Candle } from '../../server/twelvedata.js'
+import { calculateEMA } from '../../shared/indicators/core.js'
+import { continuationTargetPrice } from '../../server/orb.js'
 
 // Prototype signal (2026-08-10, backtest-only via --emab-min-score in
 // scripts/backtestRun.ts - see that flag's comment for why). Not imported by

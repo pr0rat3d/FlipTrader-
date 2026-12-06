@@ -1,6 +1,6 @@
-import { Candle } from './twelvedata.js'
-import { calculateCCI } from '../src/lib/technicalIndicators.js'
-import { isDailyTrendAligned } from './orb.js'
+import { Candle } from '../../server/twelvedata.js'
+import { calculateCCI } from '../../shared/indicators/core.js'
+import { isDailyTrendAligned } from '../../server/orb.js'
 
 // Prototype signal (2026-08-23, backtest-only via --cci-min-score in
 // scripts/backtestRun.ts). Tests a specific trading-friend thesis: classic

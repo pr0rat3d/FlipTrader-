@@ -1,4 +1,4 @@
-import { supabase } from './supabaseAdmin.js'
+import { supabase } from '../../server/supabaseAdmin.js'
 
 // Liquid ETF proxies for commodities Twelve Data/Alpaca already know how to
 // quote/trade like any other symbol - same approach as GLD/SLV, no new data

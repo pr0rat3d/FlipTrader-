@@ -1,4 +1,3 @@
-import { RSI, MACD, EMA, ATR } from 'technicalindicators'
 import type { Candle } from '../../twelvedata.js'
 
 export interface Bar {
@@ -81,38 +80,11 @@ export const resample = (bars: Bar[], minutes: number): ResampledBar[] => {
   return out
 }
 
-export interface HACandle { open: number; high: number; low: number; close: number }
-
-// Standard Heikin Ashi, continuous across sessions (same as a chart with
-// extended history loaded).
-export const heikinAshi = (bars: Array<{ open: number; high: number; low: number; close: number }>): HACandle[] => {
-  const out: HACandle[] = []
-  for (let i = 0; i < bars.length; i++) {
-    const b = bars[i]
-    const close = (b.open + b.high + b.low + b.close) / 4
-    const open = i === 0 ? (b.open + b.close) / 2 : (out[i - 1].open + out[i - 1].close) / 2
-    out.push({ open, high: Math.max(b.high, open, close), low: Math.min(b.low, open, close), close })
-  }
-  return out
-}
-
-// technicalindicators returns arrays shorter than the input (warm-up
-// dropped from the front); pad with NaN so index i lines up with bar i.
-export const alignEnd = (values: number[], length: number): number[] =>
-  [...new Array(Math.max(0, length - values.length)).fill(NaN), ...values]
-
-export const rsiSeries = (closes: number[], period: number): number[] =>
-  alignEnd(RSI.calculate({ values: closes, period }), closes.length)
-
-export const macdLineSeries = (closes: number[]): number[] =>
-  alignEnd(MACD.calculate({ values: closes, fastPeriod: 12, slowPeriod: 26, signalPeriod: 9, SimpleMAOscillator: false, SimpleMASignal: false })
-    .map(m => m.MACD ?? NaN), closes.length)
-
-export const emaSeries = (closes: number[], period: number): number[] =>
-  alignEnd(EMA.calculate({ values: closes, period }), closes.length)
-
-export const atrSeries = (ha: HACandle[], period: number): number[] =>
-  alignEnd(ATR.calculate({ high: ha.map(c => c.high), low: ha.map(c => c.low), close: ha.map(c => c.close), period }), ha.length)
+export { heikinAshi } from '../../../shared/indicators/heikinAshi.js'
+export type { HACandle } from '../../../shared/indicators/heikinAshi.js'
+export { alignEnd, rsiSeries, macdLineSeries, emaSeries, atrOnHeikinAshi } from '../../../shared/indicators/series.js'
+import { heikinAshi } from '../../../shared/indicators/heikinAshi.js'
+import { rsiSeries, macdLineSeries, emaSeries, atrOnHeikinAshi } from '../../../shared/indicators/series.js'
 
 // For each 1m bar i: index of the latest higher-timeframe bar that has
 // CLOSED by the end of bar i (no lookahead - a 3m bucket only counts once
@@ -176,6 +148,6 @@ export const buildSeries = (symbol: string, bars: Bar[], rsiPeriod: number): Sym
     ema50: emaSeries(closes1, 50),
     ema200: emaSeries(bars.map(b => b.close), 200),
     sessionCloses: priorSessionCloses(bars),
-    atr: atrSeries(ha1, 14)
+    atr: atrOnHeikinAshi(ha1, 14) // HA ATR: backtest trendline tolerance only, see series.ts
   }
 }

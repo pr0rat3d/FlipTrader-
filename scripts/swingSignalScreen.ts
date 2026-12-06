@@ -36,7 +36,7 @@ try {
 
 const { supabase } = await import('../server/supabaseAdmin.js')
 const { fetchDailyHistory } = await import('../server/backtest/fetchHistory.js')
-const { calculateRSI } = await import('../src/lib/technicalIndicators.js')
+const { calculateRSI } = await import('../shared/indicators/core.js')
 type Candle = { open: number; high: number; low: number; close: number; volume: number; datetime: string }
 
 const args = process.argv.slice(2)

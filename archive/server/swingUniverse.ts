@@ -1,4 +1,4 @@
-import { supabase } from './supabaseAdmin.js'
+import { supabase } from '../../server/supabaseAdmin.js'
 
 export interface SwingUniverse {
   sectorPool: string[]

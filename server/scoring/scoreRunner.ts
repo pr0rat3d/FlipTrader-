@@ -135,22 +135,25 @@ export interface ScoreLegsSummary {
   byStatus: Record<string, number>
 }
 
-// Scores every day-trade leg with entry_time in [from, to) that has no
-// atr_outcomes row yet (or every leg, with rescore=true). Rows that aren't
-// ready (window + SIP delay not over) are skipped and picked up next run.
-export const scoreDayTradeLegs = async (from: Date, to: Date, opts: { rescore?: boolean; log?: (s: string) => void } = {}): Promise<ScoreLegsSummary> => {
+interface Candidate {
+  id: string
+  alertId: string | null
+  alertType: string
+  symbol: string
+  direction: Direction | null
+  entry: number
+  t: number
+}
+
+// Scores candidates in [from, to) that have no atr_outcomes row yet for
+// `source` (or all of them with rescore). `all` must also include the rows
+// from setupGapMin before `from`, so setup chains are judged correctly.
+const scoreCandidates = async (source: string, all: Candidate[], from: Date, to: Date, opts: { rescore?: boolean; log?: (s: string) => void }): Promise<ScoreLegsSummary> => {
   const log = opts.log ?? (() => {})
-  const lookbackFrom = new Date(from.getTime() - SCORING.setupGapMin * 60_000)
-  const legs = await loadLegs(lookbackFrom.toISOString(), to.toISOString())
-
-  const keyed = legs.map(l => {
-    const dir = (l.day_trade_alerts?.macd_curl ?? l.day_trade_alerts?.rsi_divergence) as Direction | null
-    return { leg: l, dir, key: `${l.day_trade_alerts?.ttf_status}|${l.symbol}|${dir}`, t: Date.parse(l.entry_time) }
-  })
+  const keyed = all.map(c => ({ c, key: `${c.alertType}|${c.symbol}|${c.direction}`, t: c.t }))
   const starts = markSetupStarts(keyed)
-
-  const done = opts.rescore ? new Set<string>() : await loadScoredIds('day_trade_leg', from.toISOString(), to.toISOString())
-  const todo = keyed.filter(k => k.t >= from.getTime() && !done.has(k.leg.id) && k.dir && k.leg.day_trade_alerts)
+  const done = opts.rescore ? new Set<string>() : await loadScoredIds(source, from.toISOString(), to.toISOString())
+  const todo = keyed.filter(k => k.t >= from.getTime() && !done.has(k.c.id) && k.c.direction)
 
   const summary: ScoreLegsSummary = { considered: todo.length, written: 0, notReady: 0, byStatus: {} }
   let batch: ReturnType<typeof outcomeRow>[] = []
@@ -164,20 +167,62 @@ export const scoreDayTradeLegs = async (from: Date, to: Date, opts: { rescore?: 
 
   for (let i = 0; i < todo.length; i++) {
     const k = todo[i]
-    const a: AlertToScore = { symbol: k.leg.symbol, direction: k.dir!, entry: Number(k.leg.entry_price), alertMs: k.t }
+    const a: AlertToScore = { symbol: k.c.symbol, direction: k.c.direction!, entry: k.c.entry, alertMs: k.t }
     const ev = await evaluateAlert(a)
     summary.byStatus[ev.status] = (summary.byStatus[ev.status] ?? 0) + 1
     if (ev.status === 'not_ready') { summary.notReady++; continue }
-    batch.push(outcomeRow({
-      source: 'day_trade_leg',
-      source_id: k.leg.id,
-      alert_id: k.leg.day_trade_alert_id,
-      alert_type: k.leg.day_trade_alerts!.ttf_status,
-      is_setup_start: starts.get(k) ?? true
-    }, a, ev))
+    batch.push(outcomeRow({ source, source_id: k.c.id, alert_id: k.c.alertId, alert_type: k.c.alertType, is_setup_start: starts.get(k) ?? true }, a, ev))
     if (batch.length >= 500) await flush()
     if ((i + 1) % 2000 === 0) log(`  scored ${i + 1}/${todo.length}`)
   }
   await flush()
   return summary
+}
+
+// Day-trade alert legs (profit_targets) -> source 'day_trade_leg'.
+export const scoreDayTradeLegs = async (from: Date, to: Date, opts: { rescore?: boolean; log?: (s: string) => void } = {}): Promise<ScoreLegsSummary> => {
+  const lookbackFrom = new Date(from.getTime() - SCORING.setupGapMin * 60_000)
+  const legs = await loadLegs(lookbackFrom.toISOString(), to.toISOString())
+  const all: Candidate[] = legs.filter(l => l.day_trade_alerts).map(l => ({
+    id: l.id,
+    alertId: l.day_trade_alert_id,
+    alertType: l.day_trade_alerts!.ttf_status,
+    symbol: l.symbol,
+    direction: (l.day_trade_alerts!.macd_curl ?? l.day_trade_alerts!.rsi_divergence) as Direction | null,
+    entry: Number(l.entry_price),
+    t: Date.parse(l.entry_time)
+  }))
+  return scoreCandidates('day_trade_leg', all, from, to, opts)
+}
+
+// Shadow variants (shadow_alerts) -> source 'shadow:<variant>', alert type
+// '<variant>'. Never alerted or traded; scored exactly like live legs.
+export const scoreShadowAlerts = async (from: Date, to: Date, opts: { rescore?: boolean; log?: (s: string) => void } = {}): Promise<ScoreLegsSummary> => {
+  const lookbackFrom = new Date(from.getTime() - SCORING.setupGapMin * 60_000)
+  const rows: any[] = []
+  for (let off = 0; ; off += PAGE) {
+    const { data, error } = await supabase
+      .from('shadow_alerts')
+      .select('id, variant, symbol, direction, entry_price, alert_time')
+      .gte('alert_time', lookbackFrom.toISOString())
+      .lt('alert_time', to.toISOString())
+      .order('alert_time', { ascending: true })
+      .order('id', { ascending: true })
+      .range(off, off + PAGE - 1)
+    if (error) throw error
+    rows.push(...(data ?? []))
+    if (!data || data.length < PAGE) break
+  }
+  const total: ScoreLegsSummary = { considered: 0, written: 0, notReady: 0, byStatus: {} }
+  for (const variant of new Set(rows.map(r => r.variant as string))) {
+    const all: Candidate[] = rows.filter(r => r.variant === variant).map(r => ({
+      id: r.id, alertId: null, alertType: variant, symbol: r.symbol, direction: r.direction, entry: Number(r.entry_price), t: Date.parse(r.alert_time)
+    }))
+    const s = await scoreCandidates(`shadow:${variant}`, all, from, to, opts)
+    total.considered += s.considered
+    total.written += s.written
+    total.notReady += s.notReady
+    for (const [k, v] of Object.entries(s.byStatus)) total.byStatus[k] = (total.byStatus[k] ?? 0) + v
+  }
+  return total
 }

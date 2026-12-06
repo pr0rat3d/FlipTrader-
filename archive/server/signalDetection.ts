@@ -1,5 +1,5 @@
-import { SupportResistanceLevels } from './supportResistance.js'
-import { Candle } from './twelvedata.js'
+import { SupportResistanceLevels } from '../../server/supportResistance.js'
+import { Candle } from '../../server/twelvedata.js'
 
 export type ConfluenceType = 'pdh_rejection' | 'pdl_bounce' | 'or_rejection' | 'gap_fill_target'
 

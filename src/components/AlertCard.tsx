@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { Alert, ProfitTarget } from '../types'
 import { getTierColor, getTierLabel } from '../lib/alerts'
-import { getProfitTargetsForAlert } from '../lib/supabase'
+import { getProfitTargetsForAlert, getAtrOutcomesForAlert } from '../lib/supabase'
+import { AtrOutcome } from '../types'
+import { AtrOutcomeRow } from './AtrOutcomeRow'
+import { ctTime } from '../lib/time'
 import { suggestOptionStrike } from '../lib/optionSuggestion'
 
 interface AlertCardProps {
@@ -70,20 +73,22 @@ export const AlertCard: React.FC<AlertCardProps> = ({ alert, livePrices, occurre
   // macd_curl is always populated (both signal types require it), unlike
   // rsi_divergence which is null for IV alerts - use it as the direction source.
   const isBullish = alert.macd_curl === 'bullish'
-  const isIV = alert.ttf_status === 'IV'
-  const isORB = alert.ttf_status === 'ORB'
 
   // day_trade_alerts.entry_price/target_50ema are a single blended number even for a
   // DTTF/TTTF alert (2-3 symbols) - blending an ~$600 SPY price with an ~$220 IWM price
   // was never meaningful. profit_targets now has one row per triggered symbol with
   // its own real entry/target, so fetch those for an accurate per-symbol breakdown.
   const [legs, setLegs] = useState<ProfitTarget[]>([])
+  const [outcomes, setOutcomes] = useState<Record<string, AtrOutcome>>({})
 
   useEffect(() => {
     let cancelled = false
     getProfitTargetsForAlert(alert.id)
       .then(data => { if (!cancelled) setLegs(data || []) })
       .catch(err => console.error('Error loading profit targets for alert:', err))
+    getAtrOutcomesForAlert(alert.id)
+      .then(rows => { if (!cancelled) setOutcomes(Object.fromEntries(rows.map(r => [r.source_id, r]))) })
+      .catch(err => console.error('Error loading ATR outcomes for alert:', err))
     return () => { cancelled = true }
   }, [alert.id])
 
@@ -92,10 +97,10 @@ export const AlertCard: React.FC<AlertCardProps> = ({ alert, livePrices, occurre
       <div className="flex justify-between items-start mb-2">
         <div>
           <h3 className="text-lg font-bold text-white">{alert.symbol}</h3>
-          <p className="text-sm text-gray-400">{new Date(alert.timestamp).toLocaleTimeString()}</p>
+          <p className="text-sm text-gray-400">{ctTime(alert.timestamp)}</p>
           {occurrenceCount != null && occurrenceCount > 1 && firstSeenAt && (
             <p className="text-xs text-gray-500">
-              Continuation - {occurrenceCount}x since {new Date(firstSeenAt).toLocaleTimeString()}
+              Continuation - {occurrenceCount}x since {ctTime(firstSeenAt)}
             </p>
           )}
         </div>
@@ -125,52 +130,11 @@ export const AlertCard: React.FC<AlertCardProps> = ({ alert, livePrices, occurre
 
       <div className="bg-gray-700 p-2 rounded mb-2 text-xs">
         <p className="text-gray-300 mb-1">
-          {isIV ? (
-            <>
-              <strong>Early Momentum:</strong> {alert.confluence_type}
-              {alert.confluence_level != null && ` at $${alert.confluence_level.toFixed(2)}`}
-            </>
-          ) : isORB ? (
-            <>
-              <strong>Breakout Continuation:</strong> {alert.orb_breakout_direction} beyond opening range
-            </>
-          ) : (
-            <>
-              <strong>Full Confluence:</strong> RSI {alert.rsi_divergence} + MACD {alert.macd_curl}
-            </>
-          )}
+          <strong>{alert.ttf_status === 'DIV' ? 'Divergence:' : 'Confluence:'}</strong> RSI {alert.rsi_divergence ?? '-'} + MACD {alert.ttf_status === 'DIV' ? 'histogram turning' : alert.macd_curl}
         </p>
-        {isORB && alert.orh != null && <p className="text-gray-400">OR High: ${alert.orh.toFixed(2)}</p>}
-        {isORB && alert.orl != null && <p className="text-gray-400">OR Low: ${alert.orl.toFixed(2)}</p>}
-        {alert.pdh != null && <p className="text-gray-400">PDH: ${alert.pdh.toFixed(2)}</p>}
-        {alert.pdl != null && <p className="text-gray-400">PDL: ${alert.pdl.toFixed(2)}</p>}
-        {alert.pdc != null && <p className="text-gray-400">PDC: ${alert.pdc.toFixed(2)}</p>}
-        {(alert.gap_up || alert.gap_down) && (
-          <p className={`font-bold ${alert.gap_up ? 'text-green-400' : 'text-red-400'}`}>
-            Gap {alert.gap_up ? 'UP' : 'DOWN'}
-          </p>
-        )}
         {alert.orb_breakout_direction && (
           <p className={`font-bold ${alert.orb_breakout_direction === 'bullish' ? 'text-green-400' : 'text-red-400'}`}>
             ORB: {alert.orb_breakout_direction === 'bullish' ? 'Bullish' : 'Bearish'} breakout
-          </p>
-        )}
-        {isORB && (() => {
-          // Pullback level is the OR boundary that just got broken - it's the
-          // level that made this an ORB signal in the first place, now acting
-          // as support (bullish) or resistance (bearish) on a retest.
-          const pullback = isBullish ? alert.orh : alert.orl
-          if (pullback == null) return null
-          const momentumPrice = livePrices?.[legs[0]?.symbol] ?? legs[0]?.entry_price
-          return (
-            <p className="text-yellow-400 font-bold mt-1">
-              Ideal Entry: momentum now{momentumPrice != null && ` (~$${momentumPrice.toFixed(2)})`}, or pullback to ~${pullback.toFixed(2)} (former OR {isBullish ? 'high, now support' : 'low, now resistance'})
-            </p>
-          )
-        })()}
-        {isIV && alert.confluence_level != null && (
-          <p className="text-yellow-400 font-bold mt-1">
-            Ideal Entry: ~${alert.confluence_level.toFixed(2)} (at the {alert.confluence_type} level - don't chase, let it come to you)
           </p>
         )}
       </div>
@@ -211,26 +175,9 @@ export const AlertCard: React.FC<AlertCardProps> = ({ alert, livePrices, occurre
                   })()}
                 </div>
                 <MilestoneLadder leg={leg} />
+                <AtrOutcomeRow outcome={outcomes[leg.id]} />
                 {(() => {
-                  // IV's whole thesis is a reversal AT the confluence level (the
-                  // level shown in "Ideal Entry" above), not wherever price
-                  // happens to be by the time the alert fired - basing the
-                  // strike on leg.entry_price instead would pick a strike
-                  // already past the level the reversal is actually pivoting
-                  // on. ORB/TTTF/DTTF/STTF keep using entry_price - "straightforward,
-                  // nearest strike to where price actually is."
-                  //
-                  // confluence_level is computed from ONE representative symbol
-                  // (SPY when triggered, else the first triggered symbol - see
-                  // scan-confluence.ts) and stored once per alert, not per leg -
-                  // applying a SPY-scale level to a QQQ/IWM leg would suggest a
-                  // nonsense strike (e.g. "753 P" on a stock trading at $720).
-                  // Only the representative leg gets the confluence-level basis;
-                  // every other leg in the same multi-symbol alert falls back to
-                  // its own entry_price, same as ORB/TTTF/DTTF/STTF.
-                  const representativeSymbol = alert.indices_triggered.includes('SPY') ? 'SPY' : alert.indices_triggered[0]
-                  const isRepresentativeLeg = leg.symbol === representativeSymbol
-                  const strikeBasisPrice = isIV && isRepresentativeLeg && alert.confluence_level != null ? alert.confluence_level : leg.entry_price
+                  const strikeBasisPrice = leg.entry_price
                   const opt = suggestOptionStrike(isBullish ? 'bullish' : 'bearish', strikeBasisPrice, leg.target_50ema_price)
                   return (
                     <p className="text-xs text-gray-500 mt-1">

@@ -34,7 +34,7 @@ try {
 
 const { supabase } = await import('../server/supabaseAdmin.js')
 const { fetchDailyHistory } = await import('../server/backtest/fetchHistory.js')
-const { calculateRSI } = await import('../src/lib/technicalIndicators.js')
+const { calculateRSI } = await import('../shared/indicators/core.js')
 const { greeksAt, bsPrice, RISK_FREE_RATE } = await import('../server/optionsGreeks.js')
 
 // --- Spec under test (mirrors server/execution/swingPositionSizing.ts -

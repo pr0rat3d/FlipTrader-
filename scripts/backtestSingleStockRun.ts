@@ -12,7 +12,7 @@
 // Usage: npx tsx scripts/backtestSingleStock.ts -- --symbol TSLA --days 90
 import { fetchIntradayHistory } from '../server/backtest/fetchHistory.js'
 import { sessionVWAPFor } from '../server/backtest/replayHelpers.js'
-import { detectRemoraSetup } from '../server/remora.js'
+import { detectRemoraSetup } from '../archive/server/remora.js'
 import { deriveMilestonePrices, applyPriceSample, checkExpiry, ProfitTargetRow } from '../server/alertOutcomes.js'
 import { nyDateKey } from '../server/marketHours.js'
 

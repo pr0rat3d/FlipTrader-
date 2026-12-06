@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { getActiveUniverse, getRecentSwingSnapshots, getDailyLevelsForSymbols, getSectorUniverse } from '../lib/supabase'
-import { IndicatorSnapshot, DailyLevel, SectorUniverseRow } from '../types'
+import { getActiveUniverse, getRecentSwingSnapshots, getDailyLevelsForSymbols, getSectorUniverse } from '../lib/supabaseRetired'
+import { IndicatorSnapshot, DailyLevel, SectorUniverseRow } from '../../../src/types'
 
 // Thresholds below which a symbol doesn't clear the bar for showing up in a
 // section at all - tune freely, nothing downstream depends on these exact values.

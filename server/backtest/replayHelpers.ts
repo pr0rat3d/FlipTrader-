@@ -1,5 +1,5 @@
 import { Candle } from '../twelvedata.js'
-import { calculateEMA } from '../../src/lib/technicalIndicators.js'
+import { calculateEMA } from '../../shared/indicators/core.js'
 import { SupportResistanceLevels, detectGap } from '../supportResistance.js'
 
 export interface DailyLevelsSnapshot {

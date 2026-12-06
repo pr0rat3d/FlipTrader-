@@ -1,5 +1,5 @@
 import { VercelRequest, VercelResponse } from '@vercel/node'
-import { searchSymbols } from '../server/finnhub.js'
+import { searchSymbols } from '../../server/finnhub.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''

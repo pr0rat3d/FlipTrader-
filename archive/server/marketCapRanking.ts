@@ -1,5 +1,5 @@
-import { supabase } from './supabaseAdmin.js'
-import { listUSCommonStockSymbols, getCompanyProfile } from './finnhub.js'
+import { supabase } from '../../server/supabaseAdmin.js'
+import { listUSCommonStockSymbols, getCompanyProfile } from '../../server/finnhub.js'
 
 // Periodic (roughly monthly, gated by REFRESH_INTERVAL_DAYS below) job that
 // replaces sector_universe's hand-curated 50 with the real top 100 US

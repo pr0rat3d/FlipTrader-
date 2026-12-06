@@ -39,49 +39,16 @@
 //          e.g. TP1 then BE = 1/3*0.5 = +0.167R; TP1+TP2 then BE = +0.5R;
 //               all three = 1/3*(0.5+1+1.5) = +1.0R.
 import { SCORING } from './config.js'
+import { wilderAtr, resampleBars, OhlcBar } from '../../shared/indicators/atrTradingView.js'
 
-export interface Bar1m {
-  t: number // bar start, epoch ms
-  o: number
-  h: number
-  l: number
-  c: number
-}
+export { wilderAtr, resampleBars }
+
+export type Bar1m = OhlcBar
 
 export type Direction = 'bullish' | 'bearish'
 export type Outcome = 'win' | 'loss' | 'no_result'
 
 const MIN = 60_000
-
-// Wilder ATR, same as TradingView ta.atr: TR of the first bar is high-low,
-// RMA seeded with the simple mean of the first `period` TRs.
-export const wilderAtr = (bars: Array<{ h: number; l: number; c: number }>, period: number): number | null => {
-  if (bars.length < period) return null
-  const tr = bars.map((b, i) => i === 0 ? b.h - b.l : Math.max(b.h - b.l, Math.abs(b.h - bars[i - 1].c), Math.abs(b.l - bars[i - 1].c)))
-  let atr = tr.slice(0, period).reduce((a, b) => a + b, 0) / period
-  for (let i = period; i < tr.length; i++) atr = (atr * (period - 1) + tr[i]) / period
-  return atr
-}
-
-// 1m regular-session bars -> N-minute bars on the clock grid (9:30 ET sits on
-// every 5m grid since ET offsets are whole hours). Input must already be
-// regular-session only and sorted.
-export const resampleBars = (bars: Bar1m[], minutes: number): Bar1m[] => {
-  const out: Bar1m[] = []
-  const span = minutes * MIN
-  for (const b of bars) {
-    const t = Math.floor(b.t / span) * span
-    const last = out[out.length - 1]
-    if (last && last.t === t) {
-      last.h = Math.max(last.h, b.h)
-      last.l = Math.min(last.l, b.l)
-      last.c = b.c
-    } else {
-      out.push({ t, o: b.o, h: b.h, l: b.l, c: b.c })
-    }
-  }
-  return out
-}
 
 // ATR frozen at the alert: only higher-timeframe bars whose full span ended
 // at or before alertMs.

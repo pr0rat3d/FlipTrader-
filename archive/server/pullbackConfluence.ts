@@ -1,6 +1,6 @@
-import { Candle } from './twelvedata.js'
-import { calculateEMA, calculateMACD } from '../src/lib/technicalIndicators.js'
-import { isDailyTrendAligned, continuationTargetPrice } from './orb.js'
+import { Candle } from '../../server/twelvedata.js'
+import { calculateEMA, calculateMACD } from '../../shared/indicators/core.js'
+import { isDailyTrendAligned, continuationTargetPrice } from '../../server/orb.js'
 
 // Prototype signal (2026-08-11, alert-only via scan-confluence.ts /
 // --pbc-min-score in scripts/backtestRun.ts). "Multi-timeframe" here means

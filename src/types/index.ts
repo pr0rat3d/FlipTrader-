@@ -137,3 +137,47 @@ export interface ExecutionSettings {
   hard_stop_pct: number;
   updated_at: string;
 }
+
+// Phase 1 ATR outcome for one alert leg (atr_outcomes table). Scoring rules:
+// server/scoring/atrScorer.ts.
+export interface AtrOutcome {
+  source: string;
+  source_id: string;
+  alert_id: string | null;
+  alert_type: string;
+  symbol: string;
+  direction: 'bullish' | 'bearish';
+  alert_time: string;
+  entry_price: number;
+  scoring_status: string;
+  atr_at_alert: number | null;
+  tp1_price: number | null;
+  tp2_price: number | null;
+  tp3_price: number | null;
+  stop_price: number | null;
+  outcome: 'win' | 'loss' | 'no_result' | null;
+  no_result_reason: string | null;
+  max_tp_reached: number | null;
+  time_to_outcome_sec: number | null;
+  r_multiple_flat: number | null;
+  r_multiple_scaled: number | null;
+  same_bar_tie: boolean;
+  is_setup_start: boolean;
+}
+
+export interface ScoreboardRow {
+  source: string;
+  alert_type: string;
+  n: number;
+  wins: number;
+  losses: number;
+  no_result: number;
+  no_result_close: number;
+  tp1: number;
+  tp2: number;
+  tp3: number;
+  ties: number;
+  sum_r_flat: number;
+  sum_r_scaled: number;
+  sum_win_r_scaled: number;
+}

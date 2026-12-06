@@ -1,4 +1,4 @@
-import { calculateRSI, calculateMACD, detectRSIDivergence, detectMACDCurl, detectHistogramDeceleration, calculateEMA } from '../src/lib/technicalIndicators.js'
+import { calculateRSI, calculateMACD, detectRSIDivergence, detectMACDCurl, detectHistogramDeceleration, calculateEMA } from '../shared/indicators/core.js'
 
 export interface SignalResult {
   symbol: string

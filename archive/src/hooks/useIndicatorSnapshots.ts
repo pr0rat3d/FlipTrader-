@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { getIndicatorSnapshots, getTodayIndicatorSnapshots, subscribeToIndicatorSnapshots } from '../lib/supabase'
-import { IndicatorSnapshot } from '../types'
+import { getIndicatorSnapshots, getTodayIndicatorSnapshots } from '../lib/supabaseRetired'
+import { subscribeToIndicatorSnapshots } from '../../../src/lib/supabase'
+import { IndicatorSnapshot } from '../../../src/types'
 
 export const useIndicatorSnapshots = (symbol: string, category: 'day_trade' | 'swing') => {
   const [snapshots, setSnapshots] = useState<IndicatorSnapshot[]>([])

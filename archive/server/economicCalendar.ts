@@ -1,4 +1,4 @@
-import { nyDateKey } from './marketHours.js'
+import { nyDateKey } from '../../server/marketHours.js'
 
 // Fed's own published calendar (federalreserve.gov/monetarypolicy/fomccalendars.htm)
 // - decision day only (2nd day of the 2-day meeting). Free, official, published

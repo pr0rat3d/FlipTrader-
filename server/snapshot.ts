@@ -1,4 +1,4 @@
-import { calculateRSI, calculateMACD, calculateEMA, calculateATR } from '../src/lib/technicalIndicators.js'
+import { calculateRSI, calculateMACD, calculateEMA, calculateATR } from '../shared/indicators/core.js'
 import { supabase } from './supabaseAdmin.js'
 import { nyDateKey } from './marketHours.js'
 import { Candle } from './twelvedata.js'

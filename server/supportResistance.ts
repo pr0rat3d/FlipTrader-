@@ -1,7 +1,7 @@
 import { Candle, getDailyCandles } from './twelvedata.js'
 import { nyDateKey } from './marketHours.js'
 import { supabase } from './supabaseAdmin.js'
-import { calculateEMA } from '../src/lib/technicalIndicators.js'
+import { calculateEMA } from '../shared/indicators/core.js'
 
 export interface SupportResistanceLevels {
   pdh: number | null
