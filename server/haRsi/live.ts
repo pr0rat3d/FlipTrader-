@@ -11,6 +11,8 @@ import { loadEngineState } from '../srEngine/store.js'
 import { replayDay, HaRsiEvent } from './detector.js'
 import { liveOption, OptionPick } from './options.js'
 import { alertRow, stateRow, insertAlerts, insertStates, existingAlertKeys, isAlertVariant } from './store.js'
+import { loadProfile } from '../gex/store.js'
+import { recordKingTouches } from '../gex/touches.js'
 
 // Same topic as the DIV alerts (api/register-token.ts ALERTS_TOPIC). Kept as a
 // literal so this server module doesn't import from an API route file.
@@ -68,7 +70,9 @@ export const runHaRsiLive = async (nowMs = Date.now(), opts: { dryRun?: boolean 
       let srState = null
       try { srState = await loadEngineState(symbol) } catch (e) { console.error(`HA-RSI ${symbol}: S/R state unavailable:`, e instanceof Error ? e.message : e) }
       if (srState && srState.lastDate && srState.lastDate >= today) srState = null // never use a state that already includes today
-      const { events, states } = replayDay({ symbol, feed: 'iex', date: today, openMs: session.openMs, closeMs: session.closeMs, bars1m: [...warmBars, ...day.reg], pmHigh: day.pmHigh, pmLow: day.pmLow, srState, untilMs: nowMs })
+      let gexTop = null
+      try { gexTop = (await loadProfile(symbol, today))?.top ?? null } catch (e) { console.error(`HA-RSI ${symbol}: GEX profile unavailable:`, e instanceof Error ? e.message : e) }
+      const { events, states } = replayDay({ symbol, feed: 'iex', date: today, openMs: session.openMs, closeMs: session.closeMs, bars1m: [...warmBars, ...day.reg], pmHigh: day.pmHigh, pmLow: day.pmLow, srState, untilMs: nowMs, gexTop })
       const have = await existingAlertKeys(events.map(e => e.key))
       const fresh = events.filter(e => !have.has(e.key))
       const rows = []
@@ -93,7 +97,16 @@ export const runHaRsiLive = async (nowMs = Date.now(), opts: { dryRun?: boolean 
         await insertAlerts(rows)
         await insertStates(states.map(s => stateRow(s, 'live')))
       }
-      out[symbol] = { lastMinute: day.reg.length ? new Date(day.reg[day.reg.length - 1].t).toISOString() : null, events: events.length, new: fresh.length, pushed, srStale: !srState }
+      // Phase 5: king node touches on the same IEX bars (isolated).
+      let gexKing: unknown = null
+      try {
+        gexKing = await recordKingTouches({
+          symbol, feed: 'iex', date: today, openMs: session.openMs, closeMs: session.closeMs, bars1m: [...warmBars, ...day.reg],
+          untilMs: nowMs, source: 'live', dryRun: opts.dryRun,
+          push: async (title, body) => { const { sendToTopic } = await import('../firebase-notify.js'); await sendToTopic(ALERTS_TOPIC, title, body) }
+        })
+      } catch (e) { gexKing = { error: e instanceof Error ? e.message : String(e) }; console.error(`GEX king ${symbol} failed:`, e) }
+      out[symbol] = { gexKing, gex: gexTop ? gexTop.map(n => n.strike) : null, lastMinute: day.reg.length ? new Date(day.reg[day.reg.length - 1].t).toISOString() : null, events: events.length, new: fresh.length, pushed, srStale: !srState }
     } catch (e) {
       console.error(`HA-RSI live ${symbol} failed:`, e)
       out[symbol] = { error: e instanceof Error ? e.message : String(e) }

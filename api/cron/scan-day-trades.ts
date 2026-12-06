@@ -1,7 +1,7 @@
 import { VercelRequest, VercelResponse } from '@vercel/node'
 import { verifyCronSecret } from '../../server/verifyCronSecret.js'
 import { recordCronRun } from '../../server/cronHeartbeat.js'
-import { scoreDayTradeLegs, scoreShadowAlerts, scoreHaRsiAlerts } from '../../server/scoring/scoreRunner.js'
+import { scoreDayTradeLegs, scoreShadowAlerts, scoreHaRsiAlerts, scoreKingTouches } from '../../server/scoring/scoreRunner.js'
 import { SCORING } from '../../server/scoring/config.js'
 
 // Phase 2 (2026-12-05): this endpoint now only runs the Phase 1 ATR outcome
@@ -51,6 +51,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (error) {
     console.error('ATR scoring (HA-RSI) failed:', errMsg(error))
     result.haRsi = { error: errMsg(error) }
+  }
+
+  try {
+    const s = await scoreKingTouches(from, now)
+    result.gexKing = { written: s.written, notReady: s.notReady }
+  } catch (error) {
+    console.error('ATR scoring (GEX king touches) failed:', errMsg(error))
+    result.gexKing = { error: errMsg(error) }
   }
 
   const failed = Object.values(result).some(r => (r as { error?: string }).error)

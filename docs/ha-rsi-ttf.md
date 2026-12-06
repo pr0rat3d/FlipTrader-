@@ -36,7 +36,7 @@ A copy of the Koala TTF bot's signal, kept separate from DIV. **Alert only:** no
 | Divergence | yes | Pivot swings, N=3 on each side, within the last 30 bars (`shared/indicators/divergence.ts`). Price swings come from regular candles; RSI comes from the variant's candles. Live DIV keeps its own rule, which the golden test pins. |
 | Horizontal level | yes | Entry within 0.1 × daily ATR of a Phase 3 zone that existed at the alert time. The zone's strength and held/broke counts are stored. |
 | Whole dollar | yes | In the last 3 bars, the low (long) or high (short) came within 0.03 × daily ATR of a whole dollar, no close went beyond it, and price has since moved 0.05 × daily ATR away. This is tighter than Phase 3's band, which tagged about 95% of alerts. |
-| GEX | yes | Always false until Phase 5. |
+| GEX | yes | Entry within $1 of a top-5 estimated net GEX strike (Phase 5, `docs/gex.md`). False for sessions with no profile, including the whole backfill. |
 | Heikin Ashi flip | yes | The last closed HA candle on 5m or 3m turned to the setup's colour. The 1m flip is stored but not scored. |
 | Diagonal trendline | no (stored) | At a live Phase 3 line. 3-touch and 2-point lines are stored separately. |
 

@@ -103,3 +103,18 @@ test('closed mode only uses closed bars: future 1m bars never change past events
   const until = inp.bars1m[cutIdx - 1].t + MIN
   assert.deepEqual(truncated.events.map(e => [e.key, e.rsi, e.factors]), full.events.filter(e => e.alertMs <= until).map(e => [e.key, e.rsi, e.factors]))
 })
+
+test('GEX factor: entry within $1 of a top-5 node scores it, and the king lands in the context', () => {
+  const inp = synth()
+  const base = replayDay(inp).events.find(e => e.kind === 'entry')!
+  assert.equal(base.factors.gex, false)
+  assert.equal((base.context as any).kingNode, null)
+  const near = Math.round(base.entry) + 0.5 // within $1
+  const withGex = replayDay({ ...inp, gexTop: [{ rank: 1, strike: base.entry + 50, netGex: 9e8, sign: 1 }, { rank: 2, strike: near, netGex: -3e8, sign: -1 }] })
+  const e = withGex.events.find(x => x.key === base.key)!
+  assert.equal(e.factors.gex, Math.abs(near - base.entry) <= 1)
+  assert.equal(e.factors.gex, true)
+  assert.equal(e.koalaScore, base.koalaScore + 1)
+  assert.equal((e.details as any).gex.strike, near)
+  assert.equal((e.context as any).kingNode.strike, base.entry + 50)
+})

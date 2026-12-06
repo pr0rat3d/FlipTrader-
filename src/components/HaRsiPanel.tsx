@@ -16,7 +16,7 @@ const FACTORS: Array<{ key: string; label: string; field: keyof HaRsiAlert; koal
   { key: 'divergence', label: 'RSI divergence', field: 'f_divergence', koala: true },
   { key: 'horizontal', label: 'At an S/R level', field: 'f_horizontal', koala: true },
   { key: 'whole_dollar', label: 'Whole-dollar hold/rejection', field: 'f_whole_dollar', koala: true },
-  { key: 'gex', label: 'GEX level (estimated, Phase 5)', field: 'f_gex', koala: true },
+  { key: 'gex', label: 'GEX level (estimated)', field: 'f_gex', koala: true },
   { key: 'ha_flip', label: 'Heikin Ashi colour flip', field: 'f_ha_flip', koala: true },
   { key: 'diagonal', label: 'Diagonal trendline', field: 'f_diagonal', koala: false }
 ]

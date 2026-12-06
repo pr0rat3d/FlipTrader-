@@ -90,6 +90,15 @@ export const greeksAt = (spot: number, strike: number, T: number, r: number, sig
   return { delta, gamma, theta: thetaRaw / 365, vega: vegaRaw / 100 }
 }
 
+// Gamma with no 1-day floor (Phase 5 GEX): 0DTE contracts need their real
+// time to expiry, which greeksAt's swing-oriented floor would flatten. Same
+// closed form as greeksAt's gamma; the caller supplies its own small floor.
+export const bsGamma = (spot: number, strike: number, T: number, r: number, sigma: number): number => {
+  const sqrtT = Math.sqrt(T)
+  const d1 = (Math.log(spot / strike) + (r + (sigma * sigma) / 2) * T) / (sigma * sqrtT)
+  return normalPdf(d1) / (spot * sigma * sqrtT)
+}
+
 export interface ContractGreeksResult extends Greeks {
   iv: number
   midPrice: number

@@ -245,3 +245,36 @@ export interface HaRsiFactorStat {
   sum_r_flat: number;
   sum_r_scaled: number;
 }
+
+// Phase 5: ESTIMATED GEX (dealer positioning assumed, not observed).
+export interface GexNode { rank: number; strike: number; netGex: number; sign: 1 | -1 }
+
+export interface GexProfileRow {
+  applies_to: string;
+  underlying: string;
+  snapshot_date: string;
+  spot: number;
+  oi_date: string | null;
+  convention: string;
+  daily_atr: number | null;
+  total_net_gex: number;
+  king_strike: number | null;
+  king_net_gex: number | null;
+  top_nodes: GexNode[];
+}
+
+export interface GexKingTouch {
+  id: string;
+  source: 'live' | 'official';
+  feed: 'iex' | 'sip';
+  underlying: string;
+  session_date: string;
+  touch_time: string;
+  king_strike: number;
+  king_net_gex: number;
+  king_sign: 1 | -1;
+  approach: 'from_below' | 'from_above';
+  entry_price: number;
+  expected: 'fade' | 'break';
+  expected_direction: 'bullish' | 'bearish';
+}

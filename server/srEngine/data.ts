@@ -12,8 +12,12 @@ const dataBase = () => process.env.ALPACA_DATA_BASE_URL || 'https://data.alpaca.
 
 const fetchBars = async (symbol: string, timeframe: string, start: string, endIn: string) => {
   // Free plan: SIP data from the last 15 minutes is refused - cap the range.
+  // A bare date end means midnight New York (Alpaca reads it in ET, not UTC),
+  // so convert before capping; otherwise "tomorrow" slips past the cap and the
+  // request is refused (found 2026-12-06).
   const cap = Date.now() - SCORING.sipDelayMin * 60_000
-  const end = Date.parse(endIn) > cap ? new Date(cap).toISOString() : endIn
+  const endMs = /^\d{4}-\d{2}-\d{2}$/.test(endIn) ? nyToMs(endIn, '00:00') : Date.parse(endIn)
+  const end = new Date(Math.min(endMs, cap)).toISOString()
   const out: Array<{ t: string; o: number; h: number; l: number; c: number }> = []
   let pageToken: string | undefined
   do {

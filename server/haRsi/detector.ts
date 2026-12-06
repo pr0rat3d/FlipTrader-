@@ -22,11 +22,12 @@
 //   horizontal  entry within 0.1 x dATR of a Phase 3 zone known at T
 //   diagonal    at a live Phase 3 line (3-touch and 2-point stored apart)
 //   wholeDollar held a whole dollar and bounced / rejected (HA_RSI.wholeDollar)
-//   gex         false until Phase 5 exists
+//   gex         entry within HA_RSI.gexProximityDollars of a top-5 estimated net GEX strike (Phase 5; false when no profile)
 //   haFlip      last closed HA candle turned to the setup's colour
 // Koala score = divergence + horizontal + wholeDollar + gex + haFlip (0-5),
 // high confluence = score >= 3. Grok's "high" = divergence + a trendline.
 // ATR/TP/stop: Phase 1 rules (atrAtAlert on REGULAR 5m bars).
+import { GexNode, nodeNear } from '../gex/profile.js'
 import { HA_RSI, SR, SCORING } from '../config.js'
 import { OhlcBar, resampleBars } from '../../shared/indicators/atrTradingView.js'
 import { heikinAshi } from '../../shared/indicators/heikinAshi.js'
@@ -53,6 +54,7 @@ export interface DayInput {
   pmLow: number | null
   srState: EngineState | null // S/R engine state as of the previous session's close
   untilMs?: number // evaluate minutes with T <= untilMs (live: now)
+  gexTop?: GexNode[] | null // Phase 5: estimated top-N net GEX strikes for this session (null = none built)
 }
 
 export interface RsiTriple { m1: number; m3: number; m5: number }
@@ -269,7 +271,10 @@ export const replayDay = (inp: DayInput, cfg = HA_RSI): { events: HaRsiEvent[]; 
         if (lines.length) details.diagonal = lines
       }
       const diagonal = diagonalTouch3 || diagonalTwoPoint
-      const gex = false
+      // Phase 5: within ~$1 of a top-5 estimated net GEX strike.
+      const node = inp.gexTop ? nodeNear(inp.gexTop, entry, cfg.gexProximityDollars) : null
+      const gex = node !== null
+      if (node) details.gex = { strike: node.strike, netGex: Math.round(node.netGex), sign: node.sign, rank: node.rank, estimated: true }
       const haFlip = haFlip5m || haFlip3m
       const f: Factors = { divergence, horizontal, diagonal, diagonalTouch3, diagonalTwoPoint, wholeDollar, gex, haFlip, haFlip1m, haFlip3m, haFlip5m }
       const koalaScore = [divergence, horizontal, wholeDollar, gex, haFlip].filter(Boolean).length
@@ -327,7 +332,7 @@ const buildEvent = (
   const context = {
     priorDayClose: pdc, todayOpen: day[0]?.o ?? null, premarketHigh: inp.pmHigh, premarketLow: inp.pmLow,
     sessionHigh: Math.max(...day.map(b => b.h)), sessionLow: Math.min(...day.map(b => b.l)),
-    nearestWholeDollar: Math.round(entry), kingNode: null, nearestLevels: nearest
+    nearestWholeDollar: Math.round(entry), kingNode: inp.gexTop?.[0] ? { strike: inp.gexTop[0].strike, netGex: Math.round(inp.gexTop[0].netGex), sign: inp.gexTop[0].sign, estimated: true } : null, nearestLevels: nearest
   }
   // Chart: last N closed 5m bars (regular + HA + both RSIs), levels to draw.
   const s5 = tf[5]

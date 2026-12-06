@@ -180,7 +180,7 @@ export const HA_RSI = {
   // close went beyond W by more than touchAtr x dATR, and the last close is at
   // least bounceAtr x dATR on the right side of W. Regular candles (real prices).
   wholeDollar: { touchAtr: 0.03, bounceAtr: 0.05, lookbackBars: 3 },
-  gexProximityDollars: 1, // Phase 5; factor is false until then
+  gexProximityDollars: 1, // within ~$1 of a top-5 estimated net GEX strike (Phase 5)
   highConfluenceScore: 3, // Koala: 3+ of 5 = high confluence
 
   // Suggested option: same-day expiry; calls at the strike just below spot,
@@ -194,4 +194,35 @@ export const HA_RSI = {
 
   // Alert card chart: closed 5m bars stored with each alert.
   chartBars: 60
+}
+
+// ---------------------------------------------------------------------------
+// Phase 5: estimated GEX / king nodes (server/gex). ESTIMATED: real dealer
+// positioning is unknown; this applies a fixed assumption to public OI.
+// ---------------------------------------------------------------------------
+export const GEX = {
+  symbols: ['SPY', 'QQQ', 'IWM'] as const,
+  contractMultiplier: 100,
+  // GEX per strike in $ per 1% move: gamma x OI x 100 x spot^2 x 0.01.
+  // Sign convention 'dealer_long_calls_short_puts' (the one GEX sites use):
+  // net = call GEX - put GEX, so positive = dealers long gamma (pin/hold),
+  // negative = short gamma (accelerant/break). 'dealer_short_calls_long_puts'
+  // flips every sign. Call and put GEX are stored separately either way.
+  convention: 'dealer_long_calls_short_puts' as 'dealer_long_calls_short_puts' | 'dealer_short_calls_long_puts',
+  // Gamma is computed at the open of the session the profile applies to
+  // (T = that open -> the contract's 16:00 ET expiry). Contracts that expire
+  // before that session are dropped.
+  minTYears: 1 / (365 * 24 * 4), // 15 min floor so 0DTE gamma never divides by ~0
+  // IV: Alpaca's indicative IV; if missing, solved from the bid/ask mid, then
+  // from the contract's last close price. No IV -> contract skipped (counted).
+  kingDistancePct: 0.03, // king node / top 5: strikes within 3% of spot
+  topN: 5,
+  levelOverlayDailyAtr: 0.25, // Phase 3 level "lines up with" a top-5 strike within 0.25 x daily ATR
+  dailyAtrPeriod: 14,
+  // King node touch alerts: a closed 1m bar whose range includes the king
+  // strike (or that gaps across it). Re-armed once a 1m close is at least
+  // rearmAtr5m x the 5m ATR away from the strike.
+  touch: { rearmAtr5m: 0.5 },
+  pushKingTouches: false, // stored, shown and scored; no push unless approved
+  minSessionsForReport: 20
 }

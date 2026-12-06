@@ -4,6 +4,7 @@ import { recordCronRun } from '../../server/cronHeartbeat.js'
 import { takeOiSnapshot } from '../../server/scoring/oiSnapshot.js'
 import { getSession, nyDate } from '../../server/scoring/marketData.js'
 import { updateSrLevels } from '../../server/srEngine/nightly.js'
+import { buildAndStoreProfiles } from '../../server/gex/store.js'
 
 // Nightly data collection that can't be backfilled (Phase 1, 2026-12-05).
 // Jobs: the SPY/QQQ/IWM open-interest + IV/gamma snapshot, and (Phase 3) the
@@ -27,13 +28,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.query.force !== '1' && !(await getSession(today))) {
       return res.status(200).json({ success: true, skipped: true, reason: `${today} is not a trading day` })
     }
-    // ?job=oi|levels runs one job (if the pair ever nears maxDuration, split
+    // ?job=oi|gex|levels runs one job (if the pair ever nears maxDuration, split
     // them into two cron-job.org jobs). Each job isolated.
     const job = typeof req.query.job === 'string' ? req.query.job : 'all'
     const result: Record<string, unknown> = {}
     let failed = false
     if (job === 'all' || job === 'oi') {
       try { result.oi = await takeOiSnapshot() } catch (e) { failed = true; result.oi = { error: String(e) }; console.error('OI snapshot failed:', e) }
+    }
+    // Phase 5: estimated GEX profile from the snapshot just taken (for the
+    // next session, or for today if run before the open). ?job=gex rebuilds it
+    // from the stored snapshot without fetching again.
+    if (job === 'all' || job === 'oi' || job === 'gex') {
+      if (result.oi && (result.oi as any).error) result.gex = { skipped: 'OI snapshot failed' }
+      else try { result.gex = await buildAndStoreProfiles(today) } catch (e) { failed = true; result.gex = { error: String(e) }; console.error('GEX build failed:', e) }
     }
     if (job === 'all' || job === 'levels') {
       try { result.levels = await updateSrLevels() } catch (e) { failed = true; result.levels = { error: String(e) }; console.error('S/R update failed:', e) }

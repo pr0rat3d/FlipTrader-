@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { AtrOutcome, ScoreboardRow, SrLevel, HaRsiAlert, HaRsiFactorStat } from '../types'
+import type { AtrOutcome, ScoreboardRow, SrLevel, HaRsiAlert, HaRsiFactorStat, GexProfileRow, GexKingTouch } from '../types'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -211,4 +211,30 @@ export const getHaRsiFactorStats = async (): Promise<HaRsiFactorStat[]> => {
   const { data, error } = await supabase.rpc('ha_rsi_factor_stats', { p_feed: 'sip', p_mode: 'closed', p_candles: 'ha' })
   if (error) throw error
   return ((data ?? []) as any[]).map(r => ({ ...r, n: Number(r.n), wins: Number(r.wins), losses: Number(r.losses), no_result: Number(r.no_result), tp1: Number(r.tp1), tp2: Number(r.tp2), tp3: Number(r.tp3), sum_r_flat: Number(r.sum_r_flat), sum_r_scaled: Number(r.sum_r_scaled) }))
+}
+
+// Phase 5: newest estimated GEX profile per underlying (the one for the
+// current or next session).
+export const getGexProfiles = async (): Promise<GexProfileRow[]> => {
+  const { data, error } = await supabase.from('gex_profiles')
+    .select('applies_to, underlying, snapshot_date, spot, oi_date, convention, daily_atr, total_net_gex, king_strike, king_net_gex, top_nodes')
+    .order('applies_to', { ascending: false }).limit(15)
+  if (error) throw error
+  const latest = new Map<string, GexProfileRow>()
+  for (const r of (data ?? []) as any[]) {
+    if (latest.has(r.underlying)) continue
+    latest.set(r.underlying, {
+      ...r, spot: Number(r.spot), daily_atr: r.daily_atr == null ? null : Number(r.daily_atr), total_net_gex: Number(r.total_net_gex),
+      king_strike: r.king_strike == null ? null : Number(r.king_strike), king_net_gex: r.king_net_gex == null ? null : Number(r.king_net_gex)
+    })
+  }
+  return [...latest.values()]
+}
+
+export const getKingTouches = async (limit = 8): Promise<GexKingTouch[]> => {
+  const { data, error } = await supabase.from('gex_king_touches')
+    .select('id, source, feed, underlying, session_date, touch_time, king_strike, king_net_gex, king_sign, approach, entry_price, expected, expected_direction')
+    .order('touch_time', { ascending: false }).limit(limit)
+  if (error) throw error
+  return ((data ?? []) as any[]).map(r => ({ ...r, king_strike: Number(r.king_strike), king_net_gex: Number(r.king_net_gex), entry_price: Number(r.entry_price) }))
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { getSrLevels } from '../lib/supabase'
-import { SrLevel } from '../types'
-import { SR } from '../../server/config'
+import { getSrLevels, getGexProfiles } from '../lib/supabase'
+import { GexProfileRow, SrLevel } from '../types'
+import { SR, GEX } from '../../server/config'
 
 // Phase 3: nearest graded support/resistance levels above and below the live
 // price, e.g. "656.59 · S/R zone · held 4 of 5 · last test 12/2 · flipped 11/24".
@@ -19,14 +19,24 @@ const ctMonthDay = (iso: string | null) =>
 
 const isHigh = (l: SrLevel) => l.strength != null && l.tests_5m >= SR.highStrengthMinTests && l.strength >= SR.highStrength
 
-const LevelRow: React.FC<{ l: SrLevel; price: number | null }> = ({ l, price }) => {
+// Phase 5 overlay: a level within 0.25 x daily ATR of a top-5 estimated GEX
+// strike gets a tag with the strike and sign.
+const gexTag = (l: SrLevel, g: GexProfileRow | undefined) => {
+  if (!g || g.daily_atr == null) return null
+  const tol = GEX.levelOverlayDailyAtr * g.daily_atr
+  const n = g.top_nodes.filter(x => Math.abs(x.strike - l.price) <= tol).sort((a, b) => Math.abs(a.strike - l.price) - Math.abs(b.strike - l.price))[0]
+  return n ? `GEX ${n.sign > 0 ? '+' : '−'} ${n.strike} (est., ${n.sign > 0 ? 'pin' : 'accel'})` : null
+}
+
+const LevelRow: React.FC<{ l: SrLevel; price: number | null; gex?: GexProfileRow }> = ({ l, price, gex }) => {
   const tags = [...new Set(l.sources.map(s => SOURCE_TAG[s]).filter(Boolean))].join(' ')
   const parts = [
     l.price.toFixed(2),
     l.kind === 'whole_dollar' ? 'whole $' : `S/R zone${tags ? ` (${tags})` : ''}`,
     `held ${l.holds_5m} of ${l.tests_5m}`,
     l.last_test_at ? `last test ${ctMonthDay(l.last_test_at)}` : 'untested',
-    l.flipped_at ? `flipped ${ctMonthDay(l.flipped_at)}` : null
+    l.flipped_at ? `flipped ${ctMonthDay(l.flipped_at)}` : null,
+    gexTag(l, gex)
   ].filter(Boolean)
   const high = isHigh(l)
   const dist = price != null ? l.price - price : null
@@ -44,6 +54,9 @@ export const LevelsPanel: React.FC<{ livePrices: Record<string, number | null> }
   const [wholeDollars, setWholeDollars] = useState(false)
   const [levels, setLevels] = useState<SrLevel[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [gex, setGex] = useState<GexProfileRow[]>([])
+
+  useEffect(() => { getGexProfiles().then(setGex).catch(() => setGex([])) }, [])
 
   useEffect(() => {
     setError(null)
@@ -76,11 +89,11 @@ export const LevelsPanel: React.FC<{ livePrices: Record<string, number | null> }
       {price == null && !error && <p className="text-xs text-gray-400">Waiting for a {symbol} price...</p>}
       {price != null && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          {above.map(l => <LevelRow key={l.level_key} l={l} price={price} />)}
+          {above.map(l => <LevelRow key={l.level_key} l={l} price={price} gex={gex.find(g => g.underlying === symbol)} />)}
           <div className="text-xs font-bold text-white text-center" style={{ padding: '3px 0', borderTop: '1px solid #4b5563', borderBottom: '1px solid #4b5563' }}>
             {symbol} {price.toFixed(2)}
           </div>
-          {below.map(l => <LevelRow key={l.level_key} l={l} price={price} />)}
+          {below.map(l => <LevelRow key={l.level_key} l={l} price={price} gex={gex.find(g => g.underlying === symbol)} />)}
         </div>
       )}
       <p className="text-gray-500 mt-2" style={{ fontSize: 10 }}>
