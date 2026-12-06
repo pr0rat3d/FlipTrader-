@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { AtrOutcome, ScoreboardRow } from '../types'
+import type { AtrOutcome, ScoreboardRow, SrLevel } from '../types'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -174,4 +174,15 @@ export const getScoreboard = async (since: Date, setupsOnly: boolean): Promise<S
   const { data, error } = await supabase.rpc('atr_scoreboard', { p_since: since.toISOString(), p_setups_only: setupsOnly })
   if (error) throw error
   return ((data ?? []) as any[]).map(r => ({ ...r, sum_r_flat: Number(r.sum_r_flat), sum_r_scaled: Number(r.sum_r_scaled), sum_win_r_scaled: Number(r.sum_win_r_scaled) }))
+}
+
+// Phase 3: active graded S/R levels for one symbol (publicly readable).
+export const getSrLevels = async (symbol: string, includeWholeDollars: boolean): Promise<SrLevel[]> => {
+  let q = supabase.from('sr_levels')
+    .select('level_key, symbol, kind, price, zone_low, zone_high, sources, source_timeframes, tests_5m, holds_5m, breaks_5m, fakeouts_5m, strength, last_test_at, flipped_at, last_session')
+    .eq('symbol', symbol).eq('active', true).order('price', { ascending: true }).limit(1000)
+  if (!includeWholeDollars) q = q.eq('kind', 'zone')
+  const { data, error } = await q
+  if (error) throw error
+  return ((data ?? []) as any[]).map(r => ({ ...r, price: Number(r.price), zone_low: Number(r.zone_low), zone_high: Number(r.zone_high), strength: r.strength == null ? null : Number(r.strength) }))
 }

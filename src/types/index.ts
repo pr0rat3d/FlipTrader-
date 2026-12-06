@@ -181,3 +181,23 @@ export interface ScoreboardRow {
   sum_r_scaled: number;
   sum_win_r_scaled: number;
 }
+
+// Phase 3 graded S/R level (sr_levels). Counts are from 5m tests.
+export interface SrLevel {
+  level_key: string;
+  symbol: string;
+  kind: 'zone' | 'whole_dollar';
+  price: number;
+  zone_low: number;
+  zone_high: number;
+  sources: string[];
+  source_timeframes: string[];
+  tests_5m: number;
+  holds_5m: number;
+  breaks_5m: number;
+  fakeouts_5m: number;
+  strength: number | null;
+  last_test_at: string | null;
+  flipped_at: string | null;
+  last_session: string;
+}

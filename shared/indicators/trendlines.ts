@@ -14,6 +14,11 @@ export interface TrendlineParams {
   pivotStrength: number
   touchTolAtr: number
   minAnchorSpacing: number
+  // Which anchor pairs make a line, in the engine's transformed space
+  // (bullish = lows; bearish = negated highs). 'falling' (default, the TTF
+  // backtest's rule): the later swing is lower. 'rising': higher. 'any': both
+  // (S/R engine: rising and falling support/resistance lines).
+  slope?: 'falling' | 'rising' | 'any'
 }
 
 export interface EngineBar {
@@ -120,7 +125,9 @@ export class TrendlineEngine {
   private addSwing(s: Swing, now: number) {
     const sv = this.sign * s.price
     for (const a of this.swings) {
-      if (!(sv < this.sign * a.price)) continue
+      const av = this.sign * a.price
+      const slope = this.params.slope ?? 'falling'
+      if (slope === 'falling' ? !(sv < av) : slope === 'rising' ? !(sv > av) : sv === av) continue
       if (s.idx - a.idx < this.params.minAnchorSpacing) continue
       const line: Line = { id: this.nextId++, a, b: s, touches: 0, valid: true }
       // Born invalid if any close since the first anchor already broke it.
