@@ -26,12 +26,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const today = nyDate(Date.now())
-    // Phase 6: ?job=recap[&date=YYYY-MM-DD][&send=0] builds, stores and emails
-    // the nightly recap. Schedule after the oi and levels jobs (e.g. 21:00 ET).
+    // Phase 6: ?job=recap[&part=day|levels|full][&date=YYYY-MM-DD][&send=0]
+    // builds, stores and emails the recap. part=day at about 16:25 ET (the
+    // day's results); part=levels at about 21:00 ET, after the oi and levels
+    // jobs (tomorrow's key levels; refreshes the app page). Default full.
     if (req.query.job === 'recap') {
       const date = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : today
       if (date === today && !(await getSession(today))) return res.status(200).json({ success: true, skipped: true, reason: `${today} is not a trading day` })
-      try { return res.status(200).json({ success: true, recap: await runRecap(date, { send: req.query.send !== '0' }) }) } catch (e) {
+      try { return res.status(200).json({ success: true, recap: await runRecap(date, { send: req.query.send !== '0', part: req.query.part === 'day' || req.query.part === 'levels' ? req.query.part : 'full' }) }) } catch (e) {
         console.error('Recap failed:', e)
         return res.status(500).json({ success: false, recap: { error: e instanceof Error ? e.message : String(e) } })
       }

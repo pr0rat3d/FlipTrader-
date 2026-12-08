@@ -210,7 +210,7 @@ export interface HaRsiAlert {
   source: 'live' | 'official' | 'backfill';
   symbol: string;
   feed: 'iex' | 'sip';
-  mode: 'closed' | 'repaint';
+  mode: 'closed' | 'repaint' | 'closed5';
   candles: 'ha' | 'regular';
   direction: 'bullish' | 'bearish';
   alert_time: string;

@@ -1,7 +1,7 @@
 // Run: npx tsx --test server/recap/*.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { renderRecap, alertsCsv } from './html.js'
+import { renderRecap, alertsCsv, renderLevelsEmail } from './html.js'
 import { checkCounts, RecapData, AlertLine, signalLabel } from './model.js'
 
 const line = (i: number, over: Partial<AlertLine> = {}): AlertLine => ({
@@ -60,4 +60,16 @@ test('signal labels', () => {
   assert.equal(signalLabel('ha_rsi:sip:closed:ha', 'HARSI'), 'HA-RSI TTF (official, SIP)')
   assert.equal(signalLabel('ha_rsi:iex:closed:ha', 'HARSI_UP'), 'HA-RSI TTF upgrade (live, IEX)')
   assert.equal(signalLabel('gex_king:iex:fade', 'GEXK'), 'King node touch, fade (live, IEX)')
+})
+
+test('early (day) recap says levels come later; the evening email carries only the levels', () => {
+  const full = data([line(1)])
+  full.tomorrow = [{ symbol: 'SPY', close: 703, above: [{ price: 705.5, holds: 4, tests: 5, breaks: 1, fakeouts: 0, strength: 0.7, lastTest: null, flipped: null }], below: [], gex: null }]
+  const day = { ...full, part: 'day' as const, tomorrow: [] }
+  const e = renderRecap(day, 'email')
+  assert.match(e.html, /come in the evening email/)
+  assert.equal(e.alertRows, 1)
+  const lv = renderLevelsEmail(full)
+  assert.match(lv, /705\.50 · held 4 of 5/)
+  assert.ok(!/data-alert-row/.test(lv))
 })

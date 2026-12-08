@@ -162,13 +162,17 @@ export const HA_RSI = {
   // are shadow (logged + scored, never pushed). candles = RSI source.
   //   closed  = Pine rsi[1] + lookahead_on: last CLOSED bar on each timeframe
   //   repaint = the still-forming 3m/5m bar's live RSI (1m: last closed minute)
-  alertVariant: { mode: 'closed', candles: 'ha' } as { mode: 'closed' | 'repaint'; candles: 'ha' | 'regular' },
+  //   closed5 = closed, but checked only every 5 minutes on the session grid
+  //             (9:35, 9:40, ...), like the Koala bot's 5-minute scan. Shadow,
+  //             added 2026-12-08 to test whether the extra 1-minute entries help.
+  alertVariant: { mode: 'closed', candles: 'ha' } as { mode: 'closed' | 'repaint' | 'closed5'; candles: 'ha' | 'regular' },
   variants: [
     { mode: 'closed', candles: 'ha' },
+    { mode: 'closed5', candles: 'ha' },
     { mode: 'repaint', candles: 'ha' },
     { mode: 'closed', candles: 'regular' },
     { mode: 'repaint', candles: 'regular' }
-  ] as Array<{ mode: 'closed' | 'repaint'; candles: 'ha' | 'regular' }>,
+  ] as Array<{ mode: 'closed' | 'repaint' | 'closed5'; candles: 'ha' | 'regular' }>,
 
   // Confluence, on CLOSED 5m bars (3m also accepted).
   confluenceTimeframes: [5, 3] as const,
@@ -181,7 +185,10 @@ export const HA_RSI = {
   // least bounceAtr x dATR on the right side of W. Regular candles (real prices).
   wholeDollar: { touchAtr: 0.03, bounceAtr: 0.05, lookbackBars: 3 },
   gexProximityDollars: 1, // within ~$1 of a top-5 estimated net GEX strike (Phase 5)
-  highConfluenceScore: 3, // Koala: 3+ of 5 = high confluence
+  // High confluence = Koala score >= this. 2 since 2026-12-08, matching what
+  // the user set on the Koala bot (was 3). Alerts stored before then were
+  // flagged at 3; koala_score is stored, so reports can recompute either way.
+  highConfluenceScore: 2,
 
   // Suggested option: same-day expiry; calls at the strike just below spot,
   // puts just above. P&L simulated with Black-Scholes at TP1/2/3/stop assuming
@@ -230,7 +237,7 @@ export const GEX = {
   // strike (or that gaps across it). Re-armed once a 1m close is at least
   // rearmAtr5m x the 5m ATR away from the strike.
   touch: { rearmAtr5m: 0.5 },
-  pushKingTouches: false, // stored, shown and scored; no push unless approved
+  pushKingTouches: true, // approved 2026-12-08 (Koala pushes king node alerts)
   minSessionsForReport: 20
 }
 

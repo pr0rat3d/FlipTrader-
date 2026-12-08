@@ -7,7 +7,7 @@ import { RECAP } from '../config.js'
 import { gatherRecap } from './data.js'
 import { RecapData, checkCounts } from './model.js'
 export { checkCounts }
-import { renderRecap, alertsCsv } from './html.js'
+import { renderRecap, alertsCsv, renderLevelsEmail } from './html.js'
 
 export class RecapCountError extends Error {}
 
@@ -32,10 +32,17 @@ const store = async (row: Record<string, unknown>) => {
   if (error) throw new Error(`daily_recaps upsert failed: ${error.message}`)
 }
 
-export const runRecap = async (date: string, opts: { send?: boolean; score?: boolean } = {}) => {
+// part (2026-12-08):
+//   'day'    early recap, about 4:25 PM ET: the day's alerts and results, no
+//            tomorrow levels (those need the nightly S/R update + OI snapshot).
+//   'levels' about 9:00 PM ET, after the nightly jobs: rebuilds the full recap
+//            for the app page and emails only tomorrow's key levels.
+//   'full'   one email with everything (the original nightly recap).
+export const runRecap = async (date: string, opts: { send?: boolean; score?: boolean; part?: 'day' | 'levels' | 'full' } = {}) => {
   const send = opts.send !== false
+  const part = opts.part ?? 'full'
   let d: RecapData
-  try { d = await gatherRecap(date, { score: opts.score }) } catch (e) {
+  try { d = await gatherRecap(date, { score: opts.score, part: part === 'day' ? 'day' : 'full' }) } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     await store({ session_date: date, generated_at: new Date().toISOString(), status: 'error', error: msg, email_status: 'skipped' })
     if (send) await sendEmail({ subject: `[FlipTrader] recap FAILED for ${date}`, html: `<p>The recap for ${date} could not be built:</p><pre>${msg.replace(/</g, '&lt;')}</pre>` }).catch(() => null)
@@ -53,7 +60,9 @@ export const runRecap = async (date: string, opts: { send?: boolean; score?: boo
   let emailError: string | null = null
   if (send) {
     try {
-      email = await sendEmail({
+      email = part === 'levels'
+        ? await sendEmail({ subject: `FlipTrader key levels · ${d.nextSession ?? 'next session'}`, html: renderLevelsEmail(d) })
+        : await sendEmail({
         subject: `FlipTrader recap · ${date} · ${d.alerts.length} alert${d.alerts.length === 1 ? '' : 's'}`,
         html: mail.html,
         attachments: [
@@ -65,5 +74,5 @@ export const runRecap = async (date: string, opts: { send?: boolean; score?: boo
   }
   await store({ session_date: date, generated_at: d.generatedAt, status: 'ok', html: app.html, data: d, counts: d.counts, email_status: email.status, email_id: email.id, error: emailError })
   if (emailError) throw new Error(`recap stored, email failed: ${emailError}`)
-  return { date, alerts: d.alerts.length, counts: d.counts, email: email.status, scoring: d.scoring, htmlBytes: app.html.length }
+  return { date, part, alerts: d.alerts.length, counts: d.counts, email: email.status, scoring: d.scoring, htmlBytes: app.html.length }
 }

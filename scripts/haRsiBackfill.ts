@@ -2,8 +2,10 @@
 // same detector as live, with the S/R engine stepped day by day so each day
 // sees only the levels that existed then. Writes ha_rsi_alerts (source
 // 'backfill') + state log, then scores everything with the Phase 1 scorer.
-//   npx tsx --env-file=.env.local scripts/haRsiBackfill.ts [--from 2026-05-01] [--sr-from 2026-04-01] [--reset]
-import { SR } from '../server/config.js'
+//   npx tsx --env-file=.env.local scripts/haRsiBackfill.ts [--from 2026-05-01] [--sr-from 2026-04-01] [--reset] [--variants closed5:ha,...]
+// --variants replays only those variants (e.g. a new shadow variant); rows
+// already stored are kept (inserts ignore existing alert keys).
+import { SR, HA_RSI } from '../server/config.js'
 import { supabase } from '../server/supabaseAdmin.js'
 import { nyDate } from '../server/scoring/marketData.js'
 import { loadSymbolData } from '../server/srEngine/run.js'
@@ -16,6 +18,13 @@ import { scoreHaRsiAlerts } from '../server/scoring/scoreRunner.js'
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : undefined }
 const from = arg('--from') ?? '2026-05-01'
 const srFrom = arg('--sr-from') ?? '2026-04-01'
+const only = arg('--variants')
+if (only) {
+  const keep = new Set(only.split(','))
+  HA_RSI.variants = HA_RSI.variants.filter(v => keep.has(`${v.mode}:${v.candles}`))
+  if (!HA_RSI.variants.length) throw new Error(`--variants ${only}: no such variant`)
+  console.log('variants:', HA_RSI.variants.map(v => `${v.mode}:${v.candles}`).join(', '))
+}
 
 const main = async () => {
   const closed = await closedSessionsSince(shiftDate(nyDate(Date.now()), -14))

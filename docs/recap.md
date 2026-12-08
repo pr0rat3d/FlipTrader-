@@ -44,3 +44,12 @@ cron-job.org, trading nights, **after** the `oi` and `levels` jobs (which build 
 - `scripts/recapRun.ts`: builds locally, writes the HTML, PNGs and CSV.
 - `src/components/RecapPage.tsx`
 - `supabase/migrations/036_daily_recaps.sql`
+
+## Two emails (2026-12-08)
+
+| cron-job.org job | ET | What it sends |
+|---|---|---|
+| `nightly-snapshots?job=recap&part=day` | 16:25 Mon-Fri | The day's recap: index cards, scoreboard, every alert with outcome, hit-rate rings, R, CSV. Tomorrow's levels say "in the evening email". |
+| `nightly-snapshots?job=recap&part=levels` | 21:00 Mon-Fri, after `oi` and `levels` | Tomorrow's key levels and estimated GEX only. Rebuilds the full recap (with tonight's official HA-RSI replay) for the app's Recap page. |
+
+`part=full` (the default) still sends everything in one email. The count check runs on every part.

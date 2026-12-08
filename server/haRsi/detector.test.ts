@@ -64,7 +64,7 @@ test('entries need all three timeframes past the threshold; debounce holds', () 
     assert.ok(e.alertMs > inp.openMs && e.alertMs < inp.closeMs)
   }
   // Per variant, entries and state changes alternate: enter -> clear -> enter.
-  for (const v of ['closed:ha', 'repaint:ha', 'closed:regular', 'repaint:regular']) {
+  for (const v of ['closed:ha', 'closed5:ha', 'repaint:ha', 'closed:regular', 'repaint:regular']) {
     const seq = states.filter(s => `${s.mode}:${s.candles}` === v)
     for (let i = 1; i < seq.length; i++) assert.equal(seq[i].from, seq[i - 1].to, `${v} state chain broken at ${i}`)
     const vEntries = entries.filter(e => `${e.mode}:${e.candles}` === v)
@@ -125,4 +125,25 @@ test('push filter: only upgrades and high-confluence entries', async () => {
   assert.equal(pushEligible({ kind: 'entry', highConfluence: true }, true), true)
   assert.equal(pushEligible({ kind: 'upgrade', highConfluence: true }, true), true)
   assert.equal(pushEligible({ kind: 'entry', highConfluence: false }, false), true)
+})
+
+test('closed5 only fires on the 5-minute grid, and every closed5 entry happens while closed is in the same condition', () => {
+  const inp = synth()
+  const { events, states } = replayDay(inp)
+  const c5 = events.filter(e => e.mode === 'closed5' && e.candles === 'ha')
+  assert.ok(c5.length >= 1, 'expected closed5 events')
+  for (const e of c5) assert.equal((e.alertMs - inp.openMs) % (5 * MIN), 0, `${e.key} off the 5m grid`)
+  for (const s of states.filter(x => x.mode === 'closed5')) assert.equal((s.t - inp.openMs) % (5 * MIN), 0)
+  // Same RSI as closed: at a closed5 entry minute, closed:ha is in the same condition.
+  const closedStates = states.filter(s => s.mode === 'closed' && s.candles === 'ha').sort((a, b) => a.t - b.t)
+  for (const e of c5.filter(x => x.kind === 'entry')) {
+    const last = closedStates.filter(s => s.t <= e.alertMs).pop()
+    assert.equal(last?.to, e.direction, `${e.key}: closed variant not in ${e.direction}`)
+  }
+})
+
+test('high confluence follows HA_RSI.highConfluenceScore', async () => {
+  const { HA_RSI } = await import('../config.js')
+  const { events } = replayDay(synth())
+  for (const e of events) assert.equal(e.highConfluence, e.koalaScore >= HA_RSI.highConfluenceScore, e.key)
 })

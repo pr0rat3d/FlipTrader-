@@ -87,9 +87,9 @@ const main = async () => {
   for (const s of HA_RSI.symbols) out.push(line(s, main.filter(x => x.a.symbol === s)))
 
   out.push(`\n## 4. Heikin Ashi vs regular candles, closed vs repainting\n\nEach variant runs its own debounce, so n differs. Repaint = the still-forming 3m/5m bar (shadow only, never alerted).\n\n${HEAD}`)
-  for (const m of ['closed', 'repaint']) for (const c of ['ha', 'regular']) out.push(line(`${m} · ${c === 'ha' ? 'Heikin Ashi' : 'regular'}`, variant(m, c).filter(x => x.a.kind === 'entry')))
+  for (const m of ['closed', 'closed5', 'repaint']) for (const c of ['ha', 'regular']) out.push(line(`${m} · ${c === 'ha' ? 'Heikin Ashi' : 'regular'}`, variant(m, c).filter(x => x.a.kind === 'entry')))
   out.push(`\nUpgrade alerts (setup reached high confluence after entry):\n\n${HEAD}`)
-  for (const m of ['closed', 'repaint']) for (const c of ['ha', 'regular']) out.push(line(`upgrade · ${m} · ${c}`, variant(m, c).filter(x => x.a.kind === 'upgrade')))
+  for (const m of ['closed', 'closed5', 'repaint']) for (const c of ['ha', 'regular']) out.push(line(`upgrade · ${m} · ${c}`, variant(m, c).filter(x => x.a.kind === 'upgrade')))
 
   // Repaint setups that never qualified on closed bars: no closed-mode entry
   // (same symbol, candles, direction) from the repaint entry until 5 minutes

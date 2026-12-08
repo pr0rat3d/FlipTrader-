@@ -42,3 +42,5 @@
 - `gex_king_touches`
 
 All thresholds are in `GEX` in `server/config.ts`.
+
+**2026-12-08:** `GEX.pushKingTouches` is now `true`: live king node touches send a push, like the Koala bot's king node alerts.

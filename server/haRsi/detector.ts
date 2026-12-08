@@ -25,7 +25,7 @@
 //   gex         entry within HA_RSI.gexProximityDollars of a top-5 estimated net GEX strike (Phase 5; false when no profile)
 //   haFlip      last closed HA candle turned to the setup's colour
 // Koala score = divergence + horizontal + wholeDollar + gex + haFlip (0-5),
-// high confluence = score >= 3. Grok's "high" = divergence + a trendline.
+// high confluence = score >= HA_RSI.highConfluenceScore (2 since 2026-12-08). Grok's "high" = divergence + a trendline.
 // ATR/TP/stop: Phase 1 rules (atrAtAlert on REGULAR 5m bars).
 import { GexNode, nodeNear } from '../gex/profile.js'
 import { HA_RSI, SR, SCORING } from '../config.js'
@@ -38,7 +38,7 @@ import { SrEngine, EngineState, lineValue, strengthOf, Bar5 } from '../srEngine/
 
 const MIN = 60_000
 export type Dir = 'bullish' | 'bearish'
-export type Mode = 'closed' | 'repaint'
+export type Mode = 'closed' | 'repaint' | 'closed5'
 export type Candles = 'ha' | 'regular'
 export interface Variant { mode: Mode; candles: Candles }
 export type Feed = 'sip' | 'iex'
@@ -180,7 +180,7 @@ export const replayDay = (inp: DayInput, cfg = HA_RSI): { events: HaRsiEvent[]; 
       const at = (m: 3 | 5) => {
         const s = tf[m]
         const ci = s.closedIdx(T)
-        if (mode === 'closed') return s.rsi[candles].rsi[ci]
+        if (mode !== 'repaint') return s.rsi[candles].rsi[ci]
         // Forming bar: 1m bars from its start through this minute.
         const start = Math.floor((T - MIN) / s.span) * s.span
         if (start + s.span <= T) return s.rsi[candles].rsi[ci] // just completed: same as closed
@@ -283,6 +283,8 @@ export const replayDay = (inp: DayInput, cfg = HA_RSI): { events: HaRsiEvent[]; 
     }
 
     for (const v of cfg.variants) {
+      // closed5: only checked on the 5-minute session grid (Koala's scan cadence).
+      if (v.mode === 'closed5' && (T - inp.openMs) % (5 * MIN) !== 0) continue
       const s = st.get(vk(v))!
       const r = rsiAt(v.candles, v.mode)
       const cond: Dir | null = [r.m1, r.m3, r.m5].every(x => x < cfg.oversold) ? 'bullish' : [r.m1, r.m3, r.m5].every(x => x > cfg.overbought) ? 'bearish' : null

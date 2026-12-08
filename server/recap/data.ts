@@ -63,7 +63,8 @@ const countOf = async (table: string, filter: (q: any) => any): Promise<number> 
   return count ?? 0
 }
 
-export const gatherRecap = async (date: string, opts: { score?: boolean } = {}): Promise<RecapData> => {
+export const gatherRecap = async (date: string, opts: { score?: boolean; part?: 'day' | 'full' } = {}): Promise<RecapData> => {
+  const part = opts.part ?? 'full'
   const session = await getSession(date)
   if (!session) throw new Error(`${date} is not a trading day`)
   const dayFrom = nyToMs(date, '00:00')
@@ -151,6 +152,8 @@ export const gatherRecap = async (date: string, opts: { score?: boolean } = {}):
     })
 
     // 5. Key levels for the next session: nearest high-strength zones + GEX.
+    // Not in the early recap: tonight's S/R update and OI snapshot haven't run.
+    if (part === 'day') continue
     const lv = await pageAll(() => supabase.from('sr_levels').select('price, holds_5m, tests_5m, breaks_5m, fakeouts_5m, strength, last_test_at, flipped_at')
       .eq('symbol', symbol).eq('active', true).eq('kind', 'zone').gte('tests_5m', SR.highStrengthMinTests).gte('strength', SR.highStrength).order('price'))
     const toLine = (r: any): LevelLine => ({ price: Number(r.price), holds: r.holds_5m, tests: r.tests_5m, breaks: r.breaks_5m, fakeouts: r.fakeouts_5m, strength: num(r.strength), lastTest: r.last_test_at, flipped: r.flipped_at })
@@ -168,5 +171,5 @@ export const gatherRecap = async (date: string, opts: { score?: boolean } = {}):
     })
   }
 
-  return { date, nextSession: next?.date ?? null, generatedAt: new Date().toISOString(), indices, alerts, today, allTime, rings, tomorrow, counts, scoring }
+  return { date, part, nextSession: next?.date ?? null, generatedAt: new Date().toISOString(), indices, alerts, today, allTime, rings, tomorrow, counts, scoring }
 }

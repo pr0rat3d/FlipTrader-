@@ -49,6 +49,10 @@ export interface Tomorrow {
 
 export interface RecapData {
   date: string
+  // 'day' = the early recap (about 4:25 PM ET): the day's alerts and results,
+  // without tomorrow's levels (the OI snapshot and S/R update run at night).
+  // 'full' = everything, built after the nightly jobs.
+  part?: 'day' | 'full'
   nextSession: string | null
   generatedAt: string
   indices: IndexCard[]

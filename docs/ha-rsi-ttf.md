@@ -86,3 +86,9 @@ So live and official alerts can differ by a few minutes or a few setups. Both ar
 - `scripts/haRsiReport.ts` → `report_out/ha_rsi_report.md`.
 - `scripts/rsiCheck.ts`: the check against TradingView values (`backtest_in/tv_rsi_values.csv`).
 - UI: `src/components/HaRsiPanel.tsx` and `HaRsiChart.tsx` on the Dashboard.
+
+## Changes 2026-12-08 (aligning with the Koala bot)
+
+- **High confluence = Koala score 2 or more** (was 3), matching the setting chosen on the Koala bot. Pushes (upgrades and high-confluence entries, at most one per symbol and direction per hour) follow the new threshold. Alerts stored before this date were flagged at 3; `koala_score` is stored, so either definition can be recomputed.
+- **New shadow variant `closed5`**: the same closed-bar Heikin Ashi rule, checked only every 5 minutes on the session grid (9:35, 9:40, ...), like Koala's 5-minute scan. Logged and scored, never pushed. Backfilled over the same history as the other variants (`scripts/haRsiBackfill.ts --variants closed5:ha`).
+- King node touches now push (see docs/gex.md).

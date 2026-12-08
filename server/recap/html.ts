@@ -99,13 +99,8 @@ export const renderRecap = (d: RecapData, mode: 'email' | 'app'): { html: string
 
   // Key levels for tomorrow
   P.push(`<h2 ${H2}>Key levels for ${d.nextSession ? esc(longDate(d.nextSession)) : 'the next session'}</h2>`)
-  for (const t of d.tomorrow) {
-    const lvl = (l: RecapData['tomorrow'][number]['above'][number]) => `<li>${f2(l.price)} · held ${l.holds} of ${l.tests} · broke ${l.breaks} · fakeout ${l.fakeouts}${l.lastTest ? ` · last test ${ctDay(l.lastTest)}` : ''}${l.flipped ? ` · flipped ${ctDay(l.flipped)}` : ''}</li>`
-    P.push(`<div style="${FONT};font-size:12px;margin:8px 0"><b>${t.symbol}</b> (close ${f2(t.close)})` +
-      `<div style="color:#374151">Above: ${t.above.length ? `<ul style="margin:2px 0 2px 18px;padding:0">${t.above.map(lvl).join('')}</ul>` : 'no high-strength level'}</div>` +
-      `<div style="color:#374151">Below: ${t.below.length ? `<ul style="margin:2px 0 2px 18px;padding:0">${t.below.map(lvl).join('')}</ul>` : 'no high-strength level'}</div>` +
-      `<div style="color:#374151">Estimated GEX: ${t.gex ? `${t.gex.top.map(n => `${n.strike} (${gexAmt(n.netGex)}, ${n.sign > 0 ? 'pin' : 'accel'})`).join(' · ')} <span style="color:#6b7280">· OI as of ${esc(t.gex.oiDate ?? '-')}</span>` : 'not built yet'}</div></div>`)
-  }
+  if (d.part === 'day') P.push(`<p ${NOTE}>Tomorrow's levels and estimated GEX come in the evening email (about 9:00 PM ET), after the nightly S/R update and open-interest snapshot.</p>`)
+  else P.push(levelsHtml(d))
   P.push(`<p ${NOTE}>High-strength = recency-weighted (holds+1)/(tests+2) on 5m tests. Phase 3 found these levels give no measurable edge to alerts; they are context.</p>`)
 
   // Count check
@@ -115,6 +110,24 @@ export const renderRecap = (d: RecapData, mode: 'email' | 'app'): { html: string
   const html = P.join('\n')
   return { html: `<!DOCTYPE html><html><head><meta charset="utf-8"><title>FlipTrader recap ${esc(d.date)}</title></head><body style="margin:0;background:#ffffff">${html}</body></html>`, images, alertRows: (html.match(/data-alert-row="1"/g) ?? []).length }
 }
+
+const levelsHtml = (d: RecapData): string => d.tomorrow.map(t => {
+  const lvl = (l: RecapData['tomorrow'][number]['above'][number]) => `<li>${f2(l.price)} · held ${l.holds} of ${l.tests} · broke ${l.breaks} · fakeout ${l.fakeouts}${l.lastTest ? ` · last test ${ctDay(l.lastTest)}` : ''}${l.flipped ? ` · flipped ${ctDay(l.flipped)}` : ''}</li>`
+  return `<div style="${FONT};font-size:12px;margin:8px 0"><b>${t.symbol}</b> (close ${f2(t.close)})` +
+    `<div style="color:#374151">Above: ${t.above.length ? `<ul style="margin:2px 0 2px 18px;padding:0">${t.above.map(lvl).join('')}</ul>` : 'no high-strength level'}</div>` +
+    `<div style="color:#374151">Below: ${t.below.length ? `<ul style="margin:2px 0 2px 18px;padding:0">${t.below.map(lvl).join('')}</ul>` : 'no high-strength level'}</div>` +
+    `<div style="color:#374151">Estimated GEX: ${t.gex ? `${t.gex.top.map(n => `${n.strike} (${gexAmt(n.netGex)}, ${n.sign > 0 ? 'pin' : 'accel'})`).join(' · ')} <span style="color:#6b7280">· OI as of ${esc(t.gex.oiDate ?? '-')}</span>` : 'not built yet'}</div></div>`
+}).join('\n')
+
+// The evening email after the early recap: tomorrow's key levels only. The
+// full recap (with tonight's official HA-RSI replay) is on the Recap page.
+export const renderLevelsEmail = (d: RecapData): string =>
+  `<!DOCTYPE html><html><head><meta charset="utf-8"><title>FlipTrader key levels</title></head><body style="margin:0;background:#ffffff">` +
+  `<div style="${FONT};max-width:760px;margin:0 auto;padding:12px;background:#ffffff;color:#111827">` +
+  `<h1 style="${FONT};font-size:20px;margin:0 0 2px">FlipTrader key levels · ${d.nextSession ? esc(longDate(d.nextSession)) : 'next session'}</h1>` +
+  `<p ${NOTE}>From the nightly S/R update and open-interest snapshot after ${esc(longDate(d.date))}. The day's full recap, now including tonight's official HA-RSI replay, is on the app's Recap page.</p>` +
+  levelsHtml(d) +
+  `<p ${NOTE}>High-strength = recency-weighted (holds+1)/(tests+2) on 5m tests. Phase 3 found these levels give no measurable edge to alerts; they are context. GEX is estimated.</p></div></body></html>`
 
 export const alertsCsv = (d: RecapData): string => {
   const cols = ['time_ct', 'signal', 'symbol', 'side', 'entry', 'tp1', 'stop', 'outcome', 'max_tp', 'r_flat', 'r_scaled', 'detail', 'id']
