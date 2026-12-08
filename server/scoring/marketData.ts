@@ -87,6 +87,7 @@ export const priorSessions = async (date: string, n: number): Promise<Session[]>
 }
 
 const barCache = new Map<string, Bar1m[]>()
+const RECENT_SIP_BLOCK_MS = 16 * 60_000
 
 // Regular-session SIP 1m bars for one session, sorted. Cached per process.
 export const getSessionBars = async (symbol: string, session: Session): Promise<Bar1m[]> => {
@@ -94,12 +95,16 @@ export const getSessionBars = async (symbol: string, session: Session): Promise<
   const hit = barCache.get(key)
   if (hit) return hit
   const bars: Bar1m[] = []
+  if (Date.now() - RECENT_SIP_BLOCK_MS <= session.openMs) return bars // nothing old enough yet
   let pageToken: string | undefined
   do {
     const params: Record<string, string | number> = {
       timeframe: '1Min',
       start: new Date(session.openMs).toISOString(),
-      end: new Date(session.closeMs - 1).toISOString(),
+      // Our Alpaca plan refuses SIP bars from the last 15 minutes (403
+      // "recent SIP data"), so during the session the request stops 16 minutes
+      // back. The scorer only needs bars that old (SCORING.sipDelayMin).
+      end: new Date(Math.min(session.closeMs - 1, Date.now() - RECENT_SIP_BLOCK_MS)).toISOString(),
       feed: 'sip',
       adjustment: 'raw',
       limit: 10000

@@ -238,6 +238,10 @@ export const GEX = {
   // rearmAtr5m x the 5m ATR away from the strike.
   touch: { rearmAtr5m: 0.5 },
   pushKingTouches: true, // approved 2026-12-08 (Koala pushes king node alerts)
+  // At most one king touch push per ticker per this many minutes (approved
+  // 2026-12-08 after IWM chopped around 270 for 19 pushes). Every touch is
+  // still stored and scored. 0 removes the cap.
+  kingPushCooldownMin: 60,
   minSessionsForReport: 20
 }
 

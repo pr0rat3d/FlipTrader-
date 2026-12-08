@@ -43,4 +43,4 @@
 
 All thresholds are in `GEX` in `server/config.ts`.
 
-**2026-12-08:** `GEX.pushKingTouches` is now `true`: live king node touches send a push, like the Koala bot's king node alerts.
+**2026-12-08:** `GEX.pushKingTouches` is now `true`: live king node touches send a push, like the Koala bot's king node alerts. At most one push per ticker per hour (`GEX.kingPushCooldownMin = 60`, added the same day after IWM chopped around 270 for 19 pushes); every touch is still stored and scored.
